@@ -10,6 +10,8 @@ const Schema = new mongoose.Schema({
   visibility: { type: String, enum: ['public', 'private'], default: 'public' },
   organizers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  // Groupe dans lequel l'événement est créé (facultatif)
+  group: { type: mongoose.Schema.Types.ObjectId, ref: 'Group', default: null },
   // Options utilisées plus tard (billetterie, shopping list, covoiturage)
   hasTicketing: { type: Boolean, default: false },
   hasShoppingList: { type: Boolean, default: false },

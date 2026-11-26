@@ -16,6 +16,10 @@
     {
       "key": "eventId",
       "value": ""
+    },
+    {
+      "key": "groupId",
+      "value": ""
     }
   ],
   "item": [
@@ -143,7 +147,7 @@
     },
     {
       "name": "Events",
-      "description": "Gestion des événements.\n\nAttributs : name (obligatoire), description, startDate (obligatoire), endDate (obligatoire, après startDate), location (obligatoire), coverPhoto, visibility (`public` ou `private`, défaut `public`), organizers (liste d'id d'utilisateurs, au moins 1), participants (liste d'id d'utilisateurs), hasTicketing (uniquement si public), hasShoppingList, hasCarpooling.\n\nEn lecture, organizers et participants sont renvoyés avec firstname, lastname, email et avatar.",
+      "description": "Gestion des événements.\n\nAttributs : name (obligatoire), description, startDate (obligatoire), endDate (obligatoire, après startDate), location (obligatoire), coverPhoto, visibility (`public` ou `private`, défaut `public`), organizers (liste d'id d'utilisateurs, au moins 1), participants (liste d'id d'utilisateurs), hasTicketing (uniquement si public), hasShoppingList, hasCarpooling.\n\nEn lecture, organizers et participants sont renvoyés avec firstname, lastname, email et avatar.\n\n**Événement dans un groupe** : ajoute `group` (id du groupe). Le premier organisateur doit être admin du groupe, ou membre si `allowMembersToCreateEvents` est activé (sinon 403). Avec `\"inviteAllMembers\": true`, tous les membres du groupe sont ajoutés aux participants.",
       "item": [
         {
           "name": "Créer un événement",
@@ -182,6 +186,45 @@
               "raw": "{\n  \"name\": \"Soirée de lancement\",\n  \"description\": \"Présentation de la nouvelle application, suivie d'un apéritif.\",\n  \"startDate\": \"2026-12-15T19:00:00.000Z\",\n  \"endDate\": \"2026-12-15T23:00:00.000Z\",\n  \"location\": \"10 rue de Rivoli, 75001 Paris\",\n  \"coverPhoto\": \"https://picsum.photos/800/400\",\n  \"visibility\": \"public\",\n  \"organizers\": [\"{{userId}}\"],\n  \"participants\": [],\n  \"hasTicketing\": true,\n  \"hasShoppingList\": true,\n  \"hasCarpooling\": false\n}"
             },
             "description": "Crée un événement. Lance d'abord « Créer un utilisateur » pour remplir `{{userId}}` (organisateur).\n\n- 201 : l'événement créé\n- 400 : champ manquant, aucun organisateur, endDate avant startDate, ou billetterie sur un événement privé"
+          }
+        },
+        {
+          "name": "Créer un événement dans un groupe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('eventId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Randonnée en forêt de Fontainebleau\",\n  \"description\": \"Boucle de 15 km, niveau intermédiaire. Prévoir de bonnes chaussures.\",\n  \"startDate\": \"2027-01-10T09:00:00.000Z\",\n  \"endDate\": \"2027-01-10T16:00:00.000Z\",\n  \"location\": \"Gare de Fontainebleau-Avon\",\n  \"visibility\": \"private\",\n  \"organizers\": [\"{{userId}}\"],\n  \"group\": \"{{groupId}}\",\n  \"inviteAllMembers\": true\n}"
+            },
+            "description": "Crée un événement rattaché à un groupe et invite tous ses membres en un clic (`inviteAllMembers`). Lance d'abord « Créer un groupe ».\n\n- 201 : l'événement créé, avec les membres du groupe en participants\n- 403 : l'organisateur n'a pas le droit de créer un événement dans ce groupe\n- 404 : groupe introuvable"
           }
         },
         {
@@ -259,6 +302,128 @@
               ]
             },
             "description": "Supprime un événement.\n\n- 200 : l'événement supprimé\n- 400 : id invalide\n- 404 : événement introuvable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Groups",
+      "description": "Gestion des groupes.\n\nAttributs : name (obligatoire), description, icon, coverPhoto, type (`public`, `private` ou `secret`, défaut `public`), allowMembersToPost (défaut true), allowMembersToCreateEvents (défaut false), admins (liste d'id d'utilisateurs, au moins 1), members (liste d'id d'utilisateurs, au moins 1).\n\nEn lecture, admins et members sont renvoyés avec firstname, lastname, email et avatar.",
+      "item": [
+        {
+          "name": "Créer un groupe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('groupId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/groups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "groups"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Les passionnés de randonnée\",\n  \"description\": \"Groupe pour organiser des sorties randonnée le week-end.\",\n  \"icon\": \"https://picsum.photos/100\",\n  \"coverPhoto\": \"https://picsum.photos/800/300\",\n  \"type\": \"public\",\n  \"allowMembersToPost\": true,\n  \"allowMembersToCreateEvents\": false,\n  \"admins\": [\"{{userId}}\"],\n  \"members\": [\"{{userId}}\"]\n}"
+            },
+            "description": "Crée un groupe.\n\n- 201 : le groupe créé\n- 400 : champ manquant, type invalide, aucun admin ou aucun membre"
+          }
+        },
+        {
+          "name": "Lister les groupes",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/groups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "groups"
+              ]
+            },
+            "description": "Renvoie tous les groupes avec leurs admins et membres.\n\n- 200 : tableau de groupes"
+          }
+        },
+        {
+          "name": "Afficher un groupe",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/groups/{{groupId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "groups",
+                "{{groupId}}"
+              ]
+            },
+            "description": "Renvoie un groupe par son id.\n\n- 200 : le groupe\n- 400 : id invalide\n- 404 : groupe introuvable"
+          }
+        },
+        {
+          "name": "Modifier un groupe",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/groups/{{groupId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "groups",
+                "{{groupId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"private\",\n  \"allowMembersToCreateEvents\": true\n}"
+            },
+            "description": "Modifie un ou plusieurs paramètres du groupe. Pour changer les membres ou admins, envoie la liste complète.\n\n- 200 : le groupe modifié\n- 400 : données invalides ou règle non respectée\n- 404 : groupe introuvable"
+          }
+        },
+        {
+          "name": "Supprimer un groupe",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/groups/{{groupId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "groups",
+                "{{groupId}}"
+              ]
+            },
+            "description": "Supprime un groupe.\n\n- 200 : le groupe supprimé\n- 400 : id invalide\n- 404 : groupe introuvable"
           }
         }
       ]

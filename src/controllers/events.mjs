@@ -3,6 +3,7 @@ import EventModel from '../models/event.mjs';
 const Events = class Events {
   constructor(app, connect) {
     this.app = app;
+    this.connect = connect;
     this.EventModel = connect.model('Event', EventModel);
 
     this.run();
@@ -35,6 +36,32 @@ const Events = class Events {
         if (error) {
           res.status(400).json({ code: 400, message: error });
           return;
+        }
+
+        // Événement créé dans un groupe
+        if (event.group) {
+          const group = await this.connect.model('Group').findById(event.group);
+
+          if (!group) {
+            res.status(404).json({ code: 404, message: 'Group not found' });
+            return;
+          }
+
+          // Le créateur (1er organisateur) doit être admin du groupe,
+          // ou membre si le groupe autorise les membres à créer des événements
+          const creator = event.organizers[0];
+          const isAdmin = group.admins.includes(creator);
+          const isMember = group.members.includes(creator);
+
+          if (!isAdmin && !(isMember && group.allowMembersToCreateEvents)) {
+            res.status(403).json({ code: 403, message: 'Not allowed to create an event in this group' });
+            return;
+          }
+
+          // Inviter tous les membres du groupe en un clic
+          if (req.body.inviteAllMembers) {
+            event.participants = group.members;
+          }
         }
 
         const savedEvent = await event.save();
