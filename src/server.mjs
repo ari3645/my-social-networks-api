@@ -43,6 +43,7 @@ const Server = class Server {
     });
 
     new routes.Users(this.app, this.connect);
+    new routes.Events(this.app, this.connect);
 
     // 404 pour toute route inconnue (toujours en dernier)
     this.app.use((req, res) => {

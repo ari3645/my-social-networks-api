@@ -1,0 +1,32 @@
+import mongoose from 'mongoose';
+
+const Schema = new mongoose.Schema({
+  name: { type: String, required: true },
+  description: String,
+  startDate: { type: Date, required: true },
+  endDate: { type: Date, required: true },
+  location: { type: String, required: true },
+  coverPhoto: String,
+  visibility: { type: String, enum: ['public', 'private'], default: 'public' },
+  organizers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  // Options utilisées plus tard (billetterie, shopping list, covoiturage)
+  hasTicketing: { type: Boolean, default: false },
+  hasShoppingList: { type: Boolean, default: false },
+  hasCarpooling: { type: Boolean, default: false }
+}, {
+  collection: 'events',
+  minimize: false,
+  versionKey: false
+}).set('toJSON', {
+  transform: (doc, ret) => {
+    const retUpdated = ret;
+    retUpdated.id = ret._id;
+
+    delete retUpdated._id;
+
+    return retUpdated;
+  }
+});
+
+export default Schema;
