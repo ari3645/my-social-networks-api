@@ -45,6 +45,18 @@ const Server = class Server {
     new routes.Users(this.app, this.connect);
     new routes.Events(this.app, this.connect);
     new routes.Groups(this.app, this.connect);
+    new routes.Threads(this.app, this.connect);
+    new routes.Messages(this.app, this.connect);
+    new routes.Comments(this.app, this.connect);
+    new routes.Albums(this.app, this.connect);
+    new routes.Photos(this.app, this.connect);
+    new routes.PhotoComments(this.app, this.connect);
+    new routes.Polls(this.app, this.connect);
+    new routes.Votes(this.app, this.connect);
+    new routes.TicketTypes(this.app, this.connect);
+    new routes.Tickets(this.app, this.connect);
+    new routes.ShoppingItems(this.app, this.connect);
+    new routes.Carpools(this.app, this.connect);
 
     // 404 pour toute route inconnue (toujours en dernier)
     this.app.use((req, res) => {

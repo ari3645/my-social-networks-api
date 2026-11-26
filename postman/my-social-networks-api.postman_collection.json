@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "My Social Networks API",
-    "description": "API REST (Node.js / Express / MongoDB) : utilisateurs, événements, groupes, fils de discussion, albums photo, sondages, billetterie, shopping list et covoiturage.\n\nToutes les réponses sont en JSON. En cas d'erreur, l'API renvoie `{ \"code\": <status>, \"message\": \"...\" }`.",
+    "description": "API REST du projet **My Social Networks** (Node.js 18, Express, MongoDB/Mongoose) : utilisateurs, groupes, événements, fils de discussion, albums photo, sondages, billetterie, shopping list et covoiturage.\n\n## URL de base\n`{{baseUrl}}` = `http://localhost:3000`\n\n## Format\n- Requêtes et réponses en **JSON** (`Content-Type: application/json`).\n- Chaque ressource renvoie un champ `id` (ObjectId MongoDB).\n- Les dates sont au format ISO 8601, par exemple `2026-12-15T19:00:00.000Z`.\n\n## Erreurs\nToutes les erreurs ont la forme `{ \"code\": <status>, \"message\": \"...\" }` :\n- **400** : données manquantes ou invalides, ou règle métier non respectée\n- **403** : l'utilisateur n'a pas le droit de faire cette action\n- **404** : ressource introuvable\n- **409** : conflit (doublon : email, vote, billet, article…)\n- **500** : erreur serveur\n\n## Utilisation\nLes requêtes « Créer » enregistrent automatiquement l'id renvoyé dans une variable de collection (`{{userId}}`, `{{eventId}}`…). Pour dérouler un scénario complet, lance les requêtes **« Créer »** de chaque dossier **dans l'ordre des dossiers** (Users → Groups → Events → …). Garde les requêtes **« Supprimer »** pour la fin, sinon les ressources suivantes n'auront plus d'utilisateur ou d'événement auquel se rattacher.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -14,21 +14,122 @@
       "value": ""
     },
     {
+      "key": "groupId",
+      "value": ""
+    },
+    {
       "key": "eventId",
       "value": ""
     },
     {
-      "key": "groupId",
+      "key": "groupEventId",
+      "value": ""
+    },
+    {
+      "key": "threadId",
+      "value": ""
+    },
+    {
+      "key": "messageId",
+      "value": ""
+    },
+    {
+      "key": "commentId",
+      "value": ""
+    },
+    {
+      "key": "albumId",
+      "value": ""
+    },
+    {
+      "key": "photoId",
+      "value": ""
+    },
+    {
+      "key": "photoCommentId",
+      "value": ""
+    },
+    {
+      "key": "pollId",
+      "value": ""
+    },
+    {
+      "key": "voteId",
+      "value": ""
+    },
+    {
+      "key": "ticketTypeId",
+      "value": ""
+    },
+    {
+      "key": "ticketId",
+      "value": ""
+    },
+    {
+      "key": "shoppingItemId",
+      "value": ""
+    },
+    {
+      "key": "carpoolId",
       "value": ""
     }
   ],
   "item": [
     {
+      "name": "Santé",
+      "item": [
+        {
+          "name": "Vérifier l'API",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "description": "Vérifie que l'API tourne et que la base MongoDB est connectée.\n\n- 200 : `{ name, status: \"ok\", database: \"connected\" | \"disconnected\" }`"
+          }
+        }
+      ]
+    },
+    {
       "name": "Users",
-      "description": "Gestion des utilisateurs. Attributs : firstname (obligatoire), lastname (obligatoire), email (obligatoire, unique), avatar, age, city.\n\nDeux utilisateurs ne peuvent pas avoir le même email : l'API renvoie alors 409.",
+      "description": "**Utilisateurs.**\n\n| Champ | Type | Règle |\n|---|---|---|\n| firstname | String | obligatoire |\n| lastname | String | obligatoire |\n| email | String | obligatoire, **unique** (stocké en minuscules) |\n| avatar | String (URL) | |\n| age | Number | |\n| city | String | |\n\nDeux utilisateurs ne peuvent pas avoir le même email : l'API renvoie alors **409**.",
       "item": [
         {
           "name": "Créer un utilisateur",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "description": "Crée un utilisateur.\n\n- 201 : l'utilisateur créé (avec son `id`, enregistré dans `{{userId}}`)\n- 400 : champ obligatoire manquant ou invalide\n- 409 : email déjà utilisé",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Jean\",\n  \"lastname\": \"Dupont\",\n  \"email\": \"jean.dupont@mail.com\",\n  \"avatar\": \"https://i.pravatar.cc/150?img=3\",\n  \"age\": 25,\n  \"city\": \"Paris\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
           "event": [
             {
               "listen": "test",
@@ -41,30 +142,7 @@
                 ]
               }
             }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/users",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "users"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"firstname\": \"Jean\",\n  \"lastname\": \"Dupont\",\n  \"email\": \"jean.dupont@mail.com\",\n  \"avatar\": \"https://i.pravatar.cc/150?img=3\",\n  \"age\": 25,\n  \"city\": \"Paris\"\n}"
-            },
-            "description": "Crée un utilisateur.\n\n- 201 : l'utilisateur créé (avec son `id`)\n- 400 : champ obligatoire manquant ou invalide\n- 409 : email déjà utilisé"
-          }
+          ]
         },
         {
           "name": "Lister les utilisateurs",
@@ -79,7 +157,7 @@
                 "users"
               ]
             },
-            "description": "Renvoie la liste de tous les utilisateurs.\n\n- 200 : tableau d'utilisateurs"
+            "description": "Renvoie tous les utilisateurs.\n\n- 200 : tableau d'utilisateurs"
           }
         },
         {
@@ -96,19 +174,13 @@
                 "{{userId}}"
               ]
             },
-            "description": "Renvoie un utilisateur par son id.\n\n- 200 : l'utilisateur\n- 400 : id invalide\n- 404 : utilisateur introuvable"
+            "description": "Renvoie un utilisateur par son id.\n\n- 200 : l'élément\n- 400 : id invalide\n- 404 : introuvable"
           }
         },
         {
           "name": "Modifier un utilisateur",
           "request": {
             "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
             "url": {
               "raw": "{{baseUrl}}/users/{{userId}}",
               "host": [
@@ -119,11 +191,22 @@
                 "{{userId}}"
               ]
             },
+            "description": "Modifie un ou plusieurs champs.\n\n- 200 : l'utilisateur modifié\n- 400 : données invalides\n- 404 : introuvable\n- 409 : email déjà utilisé",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"city\": \"Lyon\",\n  \"age\": 26\n}"
-            },
-            "description": "Modifie un ou plusieurs champs d'un utilisateur.\n\n- 200 : l'utilisateur modifié\n- 400 : données ou id invalides\n- 404 : utilisateur introuvable\n- 409 : email déjà utilisé"
+              "raw": "{\n  \"city\": \"Lyon\",\n  \"age\": 26\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         },
         {
@@ -140,178 +223,45 @@
                 "{{userId}}"
               ]
             },
-            "description": "Supprime un utilisateur.\n\n- 200 : l'utilisateur supprimé\n- 400 : id invalide\n- 404 : utilisateur introuvable"
-          }
-        }
-      ]
-    },
-    {
-      "name": "Events",
-      "description": "Gestion des événements.\n\nAttributs : name (obligatoire), description, startDate (obligatoire), endDate (obligatoire, après startDate), location (obligatoire), coverPhoto, visibility (`public` ou `private`, défaut `public`), organizers (liste d'id d'utilisateurs, au moins 1), participants (liste d'id d'utilisateurs), hasTicketing (uniquement si public), hasShoppingList, hasCarpooling.\n\nEn lecture, organizers et participants sont renvoyés avec firstname, lastname, email et avatar.\n\n**Événement dans un groupe** : ajoute `group` (id du groupe). Le premier organisateur doit être admin du groupe, ou membre si `allowMembersToCreateEvents` est activé (sinon 403). Avec `\"inviteAllMembers\": true`, tous les membres du groupe sont ajoutés aux participants.",
-      "item": [
-        {
-          "name": "Créer un événement",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "  pm.collectionVariables.set('eventId', pm.response.json().id);",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/events",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "events"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Soirée de lancement\",\n  \"description\": \"Présentation de la nouvelle application, suivie d'un apéritif.\",\n  \"startDate\": \"2026-12-15T19:00:00.000Z\",\n  \"endDate\": \"2026-12-15T23:00:00.000Z\",\n  \"location\": \"10 rue de Rivoli, 75001 Paris\",\n  \"coverPhoto\": \"https://picsum.photos/800/400\",\n  \"visibility\": \"public\",\n  \"organizers\": [\"{{userId}}\"],\n  \"participants\": [],\n  \"hasTicketing\": true,\n  \"hasShoppingList\": true,\n  \"hasCarpooling\": false\n}"
-            },
-            "description": "Crée un événement. Lance d'abord « Créer un utilisateur » pour remplir `{{userId}}` (organisateur).\n\n- 201 : l'événement créé\n- 400 : champ manquant, aucun organisateur, endDate avant startDate, ou billetterie sur un événement privé"
-          }
-        },
-        {
-          "name": "Créer un événement dans un groupe",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "  pm.collectionVariables.set('eventId', pm.response.json().id);",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/events",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "events"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Randonnée en forêt de Fontainebleau\",\n  \"description\": \"Boucle de 15 km, niveau intermédiaire. Prévoir de bonnes chaussures.\",\n  \"startDate\": \"2027-01-10T09:00:00.000Z\",\n  \"endDate\": \"2027-01-10T16:00:00.000Z\",\n  \"location\": \"Gare de Fontainebleau-Avon\",\n  \"visibility\": \"private\",\n  \"organizers\": [\"{{userId}}\"],\n  \"group\": \"{{groupId}}\",\n  \"inviteAllMembers\": true\n}"
-            },
-            "description": "Crée un événement rattaché à un groupe et invite tous ses membres en un clic (`inviteAllMembers`). Lance d'abord « Créer un groupe ».\n\n- 201 : l'événement créé, avec les membres du groupe en participants\n- 403 : l'organisateur n'a pas le droit de créer un événement dans ce groupe\n- 404 : groupe introuvable"
-          }
-        },
-        {
-          "name": "Lister les événements",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/events",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "events"
-              ]
-            },
-            "description": "Renvoie tous les événements avec leurs organisateurs et participants.\n\n- 200 : tableau d'événements"
-          }
-        },
-        {
-          "name": "Afficher un événement",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/events/{{eventId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "events",
-                "{{eventId}}"
-              ]
-            },
-            "description": "Renvoie un événement par son id.\n\n- 200 : l'événement\n- 400 : id invalide\n- 404 : événement introuvable"
-          }
-        },
-        {
-          "name": "Modifier un événement",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/events/{{eventId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "events",
-                "{{eventId}}"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"location\": \"Salle Pleyel, 252 rue du Faubourg Saint-Honoré, 75008 Paris\",\n  \"participants\": [\"{{userId}}\"]\n}"
-            },
-            "description": "Modifie un ou plusieurs champs. Pour ajouter des participants, envoie la liste complète de leurs id.\n\n- 200 : l'événement modifié\n- 400 : données invalides ou règle non respectée\n- 404 : événement introuvable"
-          }
-        },
-        {
-          "name": "Supprimer un événement",
-          "request": {
-            "method": "DELETE",
-            "url": {
-              "raw": "{{baseUrl}}/events/{{eventId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "events",
-                "{{eventId}}"
-              ]
-            },
-            "description": "Supprime un événement.\n\n- 200 : l'événement supprimé\n- 400 : id invalide\n- 404 : événement introuvable"
+            "description": "Supprime un utilisateur.\n\n- 200 : l'utilisateur supprimé\n- 404 : introuvable"
           }
         }
       ]
     },
     {
       "name": "Groups",
-      "description": "Gestion des groupes.\n\nAttributs : name (obligatoire), description, icon, coverPhoto, type (`public`, `private` ou `secret`, défaut `public`), allowMembersToPost (défaut true), allowMembersToCreateEvents (défaut false), admins (liste d'id d'utilisateurs, au moins 1), members (liste d'id d'utilisateurs, au moins 1).\n\nEn lecture, admins et members sont renvoyés avec firstname, lastname, email et avatar.",
+      "description": "**Groupes.**\n\n| Champ | Type | Règle |\n|---|---|---|\n| name | String | obligatoire |\n| description | String | |\n| icon | String (URL) | |\n| coverPhoto | String (URL) | |\n| type | String | `public`, `private` ou `secret` (défaut `public`) |\n| allowMembersToPost | Boolean | défaut `true` |\n| allowMembersToCreateEvents | Boolean | défaut `false` |\n| admins | [id User] | au moins 1 |\n| members | [id User] | au moins 1 |\n\nEn lecture, `admins` et `members` sont renvoyés avec firstname, lastname, email et avatar.",
       "item": [
         {
           "name": "Créer un groupe",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/groups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "groups"
+              ]
+            },
+            "description": "Crée un groupe.\n\n- 201 : le groupe créé\n- 400 : champ manquant, type invalide, aucun admin ou aucun membre",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Les passionnés de randonnée\",\n  \"description\": \"Groupe pour organiser des sorties randonnée le week-end.\",\n  \"icon\": \"https://picsum.photos/100\",\n  \"coverPhoto\": \"https://picsum.photos/800/300\",\n  \"type\": \"public\",\n  \"allowMembersToPost\": true,\n  \"allowMembersToCreateEvents\": false,\n  \"admins\": [\n    \"{{userId}}\"\n  ],\n  \"members\": [\n    \"{{userId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
           "event": [
             {
               "listen": "test",
@@ -324,30 +274,7 @@
                 ]
               }
             }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/groups",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "groups"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Les passionnés de randonnée\",\n  \"description\": \"Groupe pour organiser des sorties randonnée le week-end.\",\n  \"icon\": \"https://picsum.photos/100\",\n  \"coverPhoto\": \"https://picsum.photos/800/300\",\n  \"type\": \"public\",\n  \"allowMembersToPost\": true,\n  \"allowMembersToCreateEvents\": false,\n  \"admins\": [\"{{userId}}\"],\n  \"members\": [\"{{userId}}\"]\n}"
-            },
-            "description": "Crée un groupe.\n\n- 201 : le groupe créé\n- 400 : champ manquant, type invalide, aucun admin ou aucun membre"
-          }
+          ]
         },
         {
           "name": "Lister les groupes",
@@ -379,19 +306,13 @@
                 "{{groupId}}"
               ]
             },
-            "description": "Renvoie un groupe par son id.\n\n- 200 : le groupe\n- 400 : id invalide\n- 404 : groupe introuvable"
+            "description": "Renvoie un groupe par son id.\n\n- 200 : l'élément\n- 400 : id invalide\n- 404 : introuvable"
           }
         },
         {
           "name": "Modifier un groupe",
           "request": {
             "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
             "url": {
               "raw": "{{baseUrl}}/groups/{{groupId}}",
               "host": [
@@ -402,11 +323,22 @@
                 "{{groupId}}"
               ]
             },
+            "description": "Modifie un ou plusieurs paramètres. Pour changer les membres ou les admins, envoie la liste complète.\n\n- 200 : le groupe modifié\n- 400 : données invalides ou règle non respectée\n- 404 : introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"type\": \"private\",\n  \"allowMembersToCreateEvents\": true\n}"
-            },
-            "description": "Modifie un ou plusieurs paramètres du groupe. Pour changer les membres ou admins, envoie la liste complète.\n\n- 200 : le groupe modifié\n- 400 : données invalides ou règle non respectée\n- 404 : groupe introuvable"
+              "raw": "{\n  \"type\": \"private\",\n  \"allowMembersToCreateEvents\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         },
         {
@@ -423,7 +355,1901 @@
                 "{{groupId}}"
               ]
             },
-            "description": "Supprime un groupe.\n\n- 200 : le groupe supprimé\n- 400 : id invalide\n- 404 : groupe introuvable"
+            "description": "Supprime un groupe.\n\n- 200 : le groupe supprimé\n- 404 : introuvable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Events",
+      "description": "**Événements.**\n\n| Champ | Type | Règle |\n|---|---|---|\n| name | String | obligatoire |\n| description | String | |\n| startDate | Date | obligatoire |\n| endDate | Date | obligatoire, après startDate |\n| location | String | obligatoire |\n| coverPhoto | String (URL) | |\n| visibility | String | `public` ou `private` (défaut `public`) |\n| organizers | [id User] | au moins 1 |\n| participants | [id User] | |\n| group | id Group | facultatif |\n| hasTicketing | Boolean | billetterie, uniquement si public |\n| hasShoppingList | Boolean | active la shopping list |\n| hasCarpooling | Boolean | active le covoiturage |\n\nEn lecture, `organizers` et `participants` sont renvoyés avec firstname, lastname, email et avatar.",
+      "item": [
+        {
+          "name": "Créer un événement",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "description": "Crée un événement.\n\n- 201 : l'événement créé\n- 400 : champ manquant, aucun organisateur, endDate avant startDate, ou billetterie sur un événement privé",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Soirée de lancement\",\n  \"description\": \"Présentation de la nouvelle application, suivie d'un apéritif.\",\n  \"startDate\": \"2026-12-15T19:00:00.000Z\",\n  \"endDate\": \"2026-12-15T23:00:00.000Z\",\n  \"location\": \"10 rue de Rivoli, 75001 Paris\",\n  \"coverPhoto\": \"https://picsum.photos/800/400\",\n  \"visibility\": \"public\",\n  \"organizers\": [\n    \"{{userId}}\"\n  ],\n  \"participants\": [],\n  \"hasTicketing\": true,\n  \"hasShoppingList\": true,\n  \"hasCarpooling\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('eventId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un événement dans un groupe",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "description": "Crée un événement rattaché à un groupe (`group`). Le premier organisateur doit être admin du groupe, ou membre si `allowMembersToCreateEvents` est activé. Avec `\"inviteAllMembers\": true`, **tous les membres du groupe sont ajoutés aux participants en un clic**.\n\nL'id est enregistré dans `{{groupEventId}}` (pour ne pas écraser `{{eventId}}`, utilisé par la billetterie).\n\n- 201 : l'événement créé\n- 403 : l'organisateur n'a pas le droit de créer un événement dans ce groupe\n- 404 : groupe introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Randonnée en forêt de Fontainebleau\",\n  \"description\": \"Boucle de 15 km, niveau intermédiaire.\",\n  \"startDate\": \"2027-01-10T09:00:00.000Z\",\n  \"endDate\": \"2027-01-10T16:00:00.000Z\",\n  \"location\": \"Gare de Fontainebleau-Avon\",\n  \"visibility\": \"private\",\n  \"organizers\": [\n    \"{{userId}}\"\n  ],\n  \"group\": \"{{groupId}}\",\n  \"inviteAllMembers\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('groupEventId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les événements",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "description": "Renvoie tous les événements avec organisateurs et participants.\n\n- 200 : tableau d'événements"
+          }
+        },
+        {
+          "name": "Afficher un événement",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "description": "Renvoie un événement par son id.\n\n- 200 : l'élément\n- 400 : id invalide\n- 404 : introuvable"
+          }
+        },
+        {
+          "name": "Modifier un événement",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "description": "Modifie un ou plusieurs champs. Pour ajouter des participants, envoie la liste complète de leurs id. Les règles sont revérifiées après modification.\n\n- 200 : l'événement modifié\n- 400 : données invalides ou règle non respectée\n- 404 : introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"location\": \"Salle Pleyel, 252 rue du Faubourg Saint-Honoré, 75008 Paris\",\n  \"participants\": [\n    \"{{userId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Supprimer un événement",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "description": "Supprime un événement.\n\n- 200 : l'événement supprimé\n- 404 : introuvable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Threads",
+      "description": "**Fils de discussion.** Un fil est lié à **1 groupe OU 1 événement**, jamais les deux.\n\n| Champ | Type | Règle |\n|---|---|---|\n| title | String | obligatoire |\n| group | id Group | soit group… |\n| event | id Event | …soit event |\n| createdAt / updatedAt | Date | automatiques |",
+      "item": [
+        {
+          "name": "Créer un fil",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/threads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "threads"
+              ]
+            },
+            "description": "Crée un fil lié à un groupe OU un événement (envoie `group` ou `event`, pas les deux).\n\n- 201 : le fil créé\n- 400 : aucun lien ou les deux, titre manquant\n- 404 : groupe ou événement introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Discussion générale\",\n  \"group\": \"{{groupId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('threadId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un fil d'événement",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/threads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "threads"
+              ]
+            },
+            "description": "Même chose, mais le fil est lié à un événement.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Questions sur l'événement\",\n  \"event\": \"{{eventId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('threadId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les fils",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/threads?group={{groupId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "threads"
+              ],
+              "query": [
+                {
+                  "key": "group",
+                  "value": "{{groupId}}"
+                }
+              ]
+            },
+            "description": "Renvoie les fils. Filtres facultatifs : `?group=<id>` ou `?event=<id>`.\n\n- 200 : tableau de fils"
+          }
+        },
+        {
+          "name": "Afficher un fil",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/threads/{{threadId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "threads",
+                "{{threadId}}"
+              ]
+            },
+            "description": "Renvoie un fil par son id.\n\n- 200 : l'élément\n- 400 : id invalide\n- 404 : introuvable"
+          }
+        },
+        {
+          "name": "Modifier un fil",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/threads/{{threadId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "threads",
+                "{{threadId}}"
+              ]
+            },
+            "description": "Modifie le titre (seul champ modifiable).\n\n- 200 : le fil modifié\n- 404 : introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Organisation des sorties\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Supprimer un fil",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/threads/{{threadId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "threads",
+                "{{threadId}}"
+              ]
+            },
+            "description": "Supprime le fil, ses messages et leurs commentaires.\n\n- 200 : le fil supprimé\n- 404 : introuvable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Messages",
+      "description": "**Messages d'un fil.** L'auteur doit être membre ou admin du groupe (si `allowMembersToPost` vaut `false`, seuls les admins publient), ou participant ou organisateur de l'événement.\n\n| Champ | Type | Règle |\n|---|---|---|\n| thread | id Thread | obligatoire |\n| author | id User | obligatoire |\n| content | String | obligatoire |\n| createdAt / updatedAt | Date | automatiques |",
+      "item": [
+        {
+          "name": "Créer un message",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "messages"
+              ]
+            },
+            "description": "Publie un message dans un fil.\n\n- 201 : le message créé\n- 400 : champ manquant\n- 403 : l'auteur n'a pas le droit de publier dans ce fil\n- 404 : fil introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"thread\": \"{{threadId}}\",\n  \"author\": \"{{userId}}\",\n  \"content\": \"Salut tout le monde, qui est partant pour dimanche ?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('messageId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les messages",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/messages?thread={{threadId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "messages"
+              ],
+              "query": [
+                {
+                  "key": "thread",
+                  "value": "{{threadId}}"
+                }
+              ]
+            },
+            "description": "Renvoie les messages (du plus ancien au plus récent) avec leur auteur. Filtre : `?thread=<id>`.\n\n- 200 : tableau de messages"
+          }
+        },
+        {
+          "name": "Afficher un message",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/messages/{{messageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "messages",
+                "{{messageId}}"
+              ]
+            },
+            "description": "Renvoie un message par son id.\n\n- 200 : l'élément\n- 400 : id invalide\n- 404 : introuvable"
+          }
+        },
+        {
+          "name": "Modifier un message",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/messages/{{messageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "messages",
+                "{{messageId}}"
+              ]
+            },
+            "description": "Modifie le contenu (seul champ modifiable).\n\n- 200 : le message modifié\n- 404 : introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Salut tout le monde, qui est partant pour samedi finalement ?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Supprimer un message",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/messages/{{messageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "messages",
+                "{{messageId}}"
+              ]
+            },
+            "description": "Supprime le message et ses commentaires.\n\n- 200 : le message supprimé\n- 404 : introuvable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Comments",
+      "description": "**Commentaires sur un message.** Tout membre ou participant (ou admin ou organisateur) du groupe ou de l'événement du fil peut commenter.\n\n| Champ | Type | Règle |\n|---|---|---|\n| message | id Message | obligatoire |\n| author | id User | obligatoire |\n| content | String | obligatoire |",
+      "item": [
+        {
+          "name": "Créer un commentaire",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "comments"
+              ]
+            },
+            "description": "Commente un message.\n\n- 201 : le commentaire créé\n- 400 : champ manquant\n- 403 : l'auteur n'a pas le droit de commenter\n- 404 : message ou fil introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"{{messageId}}\",\n  \"author\": \"{{userId}}\",\n  \"content\": \"Moi je suis partant !\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('commentId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les commentaires",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/comments?message={{messageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "comments"
+              ],
+              "query": [
+                {
+                  "key": "message",
+                  "value": "{{messageId}}"
+                }
+              ]
+            },
+            "description": "Renvoie les commentaires avec leur auteur. Filtre : `?message=<id>`.\n\n- 200 : tableau de commentaires"
+          }
+        },
+        {
+          "name": "Afficher un commentaire",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/comments/{{commentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "comments",
+                "{{commentId}}"
+              ]
+            },
+            "description": "Renvoie un commentaire par son id.\n\n- 200 : l'élément\n- 400 : id invalide\n- 404 : introuvable"
+          }
+        },
+        {
+          "name": "Modifier un commentaire",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/comments/{{commentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "comments",
+                "{{commentId}}"
+              ]
+            },
+            "description": "Modifie le contenu.\n\n- 200 : le commentaire modifié\n- 404 : introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Moi je suis partant, je ramène le pique-nique !\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Supprimer un commentaire",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/comments/{{commentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "comments",
+                "{{commentId}}"
+              ]
+            },
+            "description": "Supprime le commentaire.\n\n- 200 : le commentaire supprimé\n- 404 : introuvable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Albums",
+      "description": "**Albums photo.** Un album est associé à 1 événement.\n\n| Champ | Type | Règle |\n|---|---|---|\n| event | id Event | obligatoire |\n| name | String | obligatoire |\n| description | String | |",
+      "item": [
+        {
+          "name": "Créer un album",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/albums",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "albums"
+              ]
+            },
+            "description": "Crée un album pour un événement.\n\n- 201 : l'album créé\n- 400 : champ manquant\n- 404 : événement introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"{{eventId}}\",\n  \"name\": \"Photos de la soirée\",\n  \"description\": \"Partagez vos meilleurs souvenirs !\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('albumId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les albums",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/albums?event={{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "albums"
+              ],
+              "query": [
+                {
+                  "key": "event",
+                  "value": "{{eventId}}"
+                }
+              ]
+            },
+            "description": "Renvoie les albums. Filtre : `?event=<id>`.\n\n- 200 : tableau d'albums"
+          }
+        },
+        {
+          "name": "Afficher un album",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/albums/{{albumId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "albums",
+                "{{albumId}}"
+              ]
+            },
+            "description": "Renvoie un album par son id.\n\n- 200 : l'élément\n- 400 : id invalide\n- 404 : introuvable"
+          }
+        },
+        {
+          "name": "Modifier un album",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/albums/{{albumId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "albums",
+                "{{albumId}}"
+              ]
+            },
+            "description": "Modifie le nom ou la description.\n\n- 200 : l'album modifié\n- 404 : introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Photos de la soirée de lancement\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Supprimer un album",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/albums/{{albumId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "albums",
+                "{{albumId}}"
+              ]
+            },
+            "description": "Supprime l'album, ses photos et leurs commentaires.\n\n- 200 : l'album supprimé\n- 404 : introuvable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Photos",
+      "description": "**Photos d'un album.** Seul un participant (ou organisateur) de l'événement de l'album peut poster une photo.\n\n| Champ | Type | Règle |\n|---|---|---|\n| album | id Album | obligatoire |\n| author | id User | obligatoire |\n| url | String | obligatoire |\n| caption | String | |",
+      "item": [
+        {
+          "name": "Créer une photo",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/photos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "photos"
+              ]
+            },
+            "description": "Poste une photo dans un album.\n\n- 201 : la photo créée\n- 400 : champ manquant\n- 403 : l'auteur ne participe pas à l'événement\n- 404 : album introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"album\": \"{{albumId}}\",\n  \"author\": \"{{userId}}\",\n  \"url\": \"https://picsum.photos/1200/800\",\n  \"caption\": \"L'équipe au complet !\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('photoId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les photos",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/photos?album={{albumId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "photos"
+              ],
+              "query": [
+                {
+                  "key": "album",
+                  "value": "{{albumId}}"
+                }
+              ]
+            },
+            "description": "Renvoie les photos avec leur auteur. Filtre : `?album=<id>`.\n\n- 200 : tableau de photos"
+          }
+        },
+        {
+          "name": "Afficher une photo",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/photos/{{photoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "photos",
+                "{{photoId}}"
+              ]
+            },
+            "description": "Renvoie une photo par son id.\n\n- 200 : l'élément\n- 400 : id invalide\n- 404 : introuvable"
+          }
+        },
+        {
+          "name": "Modifier une photo",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/photos/{{photoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "photos",
+                "{{photoId}}"
+              ]
+            },
+            "description": "Modifie l'url ou la légende.\n\n- 200 : la photo modifiée\n- 404 : introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"caption\": \"L'équipe au complet, avant le discours\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Supprimer une photo",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/photos/{{photoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "photos",
+                "{{photoId}}"
+              ]
+            },
+            "description": "Supprime la photo et ses commentaires.\n\n- 200 : la photo supprimée\n- 404 : introuvable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Photo comments",
+      "description": "**Commentaires sur une photo.** Seul un participant (ou organisateur) de l'événement peut commenter.\n\n| Champ | Type | Règle |\n|---|---|---|\n| photo | id Photo | obligatoire |\n| author | id User | obligatoire |\n| content | String | obligatoire |",
+      "item": [
+        {
+          "name": "Créer un commentaire de photo",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/photo-comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "photo-comments"
+              ]
+            },
+            "description": "Commente une photo.\n\n- 201 : le commentaire créé\n- 400 : champ manquant\n- 403 : l'auteur ne participe pas à l'événement\n- 404 : photo ou album introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"photo\": \"{{photoId}}\",\n  \"author\": \"{{userId}}\",\n  \"content\": \"Super photo !\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('photoCommentId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les commentaires de photos",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/photo-comments?photo={{photoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "photo-comments"
+              ],
+              "query": [
+                {
+                  "key": "photo",
+                  "value": "{{photoId}}"
+                }
+              ]
+            },
+            "description": "Renvoie les commentaires. Filtre : `?photo=<id>`.\n\n- 200 : tableau de commentaires"
+          }
+        },
+        {
+          "name": "Afficher un commentaire de photo",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/photo-comments/{{photoCommentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "photo-comments",
+                "{{photoCommentId}}"
+              ]
+            },
+            "description": "Renvoie un commentaire de photo par son id.\n\n- 200 : l'élément\n- 400 : id invalide\n- 404 : introuvable"
+          }
+        },
+        {
+          "name": "Modifier un commentaire de photo",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/photo-comments/{{photoCommentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "photo-comments",
+                "{{photoCommentId}}"
+              ]
+            },
+            "description": "Modifie le contenu.\n\n- 200 : le commentaire modifié\n- 404 : introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Super photo, on refait ça quand ?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Supprimer un commentaire de photo",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/photo-comments/{{photoCommentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "photo-comments",
+                "{{photoCommentId}}"
+              ]
+            },
+            "description": "Supprime le commentaire.\n\n- 200 : le commentaire supprimé\n- 404 : introuvable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Polls",
+      "description": "**Sondages.** Créés uniquement par un organisateur de l'événement. Un sondage a 1 ou plusieurs questions, chacune avec au moins 2 réponses possibles.\n\n| Champ | Type | Règle |\n|---|---|---|\n| event | id Event | obligatoire |\n| createdBy | id User | obligatoire, organisateur de l'événement |\n| title | String | obligatoire |\n| questions | [{ text, answers: [String] }] | au moins 1 question, au moins 2 réponses chacune |",
+      "item": [
+        {
+          "name": "Créer un sondage",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/polls",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "polls"
+              ]
+            },
+            "description": "Crée un sondage.\n\n- 201 : le sondage créé\n- 400 : champ manquant, aucune question, ou moins de 2 réponses pour une question\n- 403 : le créateur n'est pas organisateur\n- 404 : événement introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"{{eventId}}\",\n  \"createdBy\": \"{{userId}}\",\n  \"title\": \"Organisation de la soirée\",\n  \"questions\": [\n    {\n      \"text\": \"Quel type de musique ?\",\n      \"answers\": [\n        \"Pop\",\n        \"Rock\",\n        \"Électro\"\n      ]\n    },\n    {\n      \"text\": \"Repas souhaité ?\",\n      \"answers\": [\n        \"Pizza\",\n        \"Burger\",\n        \"Sushi\"\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('pollId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les sondages",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/polls?event={{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "polls"
+              ],
+              "query": [
+                {
+                  "key": "event",
+                  "value": "{{eventId}}"
+                }
+              ]
+            },
+            "description": "Renvoie les sondages. Filtre : `?event=<id>`.\n\n- 200 : tableau de sondages"
+          }
+        },
+        {
+          "name": "Afficher un sondage",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/polls/{{pollId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "polls",
+                "{{pollId}}"
+              ]
+            },
+            "description": "Renvoie un sondage par son id.\n\n- 200 : l'élément\n- 400 : id invalide\n- 404 : introuvable"
+          }
+        },
+        {
+          "name": "Résultats d'un sondage",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/polls/{{pollId}}/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "polls",
+                "{{pollId}}",
+                "results"
+              ]
+            },
+            "description": "Renvoie, pour chaque question, le nombre de votes de chaque réponse.\n\n- 200 : `{ poll, totalVotes, results: [{ question, answers: [{ answer, votes }] }] }`\n- 404 : sondage introuvable"
+          }
+        },
+        {
+          "name": "Modifier un sondage",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/polls/{{pollId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "polls",
+                "{{pollId}}"
+              ]
+            },
+            "description": "Modifie le titre et/ou les questions.\n\n- 200 : le sondage modifié\n- 400 : règle non respectée\n- 404 : introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Organisation de la soirée (vote avant vendredi)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Supprimer un sondage",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/polls/{{pollId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "polls",
+                "{{pollId}}"
+              ]
+            },
+            "description": "Supprime le sondage et ses votes.\n\n- 200 : le sondage supprimé\n- 404 : introuvable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Votes",
+      "description": "**Réponses aux sondages.** Chaque participant (ou organisateur) de l'événement répond **une seule fois** par sondage, en choisissant **1 réponse par question**.\n\n`answers[i]` est l'**index** de la réponse choisie pour la question `i` (en commençant à 0). Exemple : `[2, 0]` = 3ᵉ réponse à la question 1, 1ʳᵉ réponse à la question 2.\n\n| Champ | Type | Règle |\n|---|---|---|\n| poll | id Poll | obligatoire |\n| user | id User | obligatoire, participant ou organisateur |\n| answers | [Number] | une réponse valide par question |",
+      "item": [
+        {
+          "name": "Créer un vote",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/votes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "votes"
+              ]
+            },
+            "description": "Répond à un sondage.\n\n- 201 : le vote créé\n- 400 : nombre de réponses incorrect ou index invalide\n- 403 : l'utilisateur ne participe pas à l'événement\n- 404 : sondage introuvable\n- 409 : l'utilisateur a déjà répondu",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"poll\": \"{{pollId}}\",\n  \"user\": \"{{userId}}\",\n  \"answers\": [\n    2,\n    0\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('voteId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les votes",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/votes?poll={{pollId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "votes"
+              ],
+              "query": [
+                {
+                  "key": "poll",
+                  "value": "{{pollId}}"
+                }
+              ]
+            },
+            "description": "Renvoie les votes. Filtre : `?poll=<id>`.\n\n- 200 : tableau de votes"
+          }
+        },
+        {
+          "name": "Afficher un vote",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/votes/{{voteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "votes",
+                "{{voteId}}"
+              ]
+            },
+            "description": "Renvoie un vote par son id.\n\n- 200 : l'élément\n- 400 : id invalide\n- 404 : introuvable"
+          }
+        },
+        {
+          "name": "Modifier un vote",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/votes/{{voteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "votes",
+                "{{voteId}}"
+              ]
+            },
+            "description": "Change ses réponses.\n\n- 200 : le vote modifié\n- 400 : réponses invalides\n- 404 : introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": [\n    1,\n    2\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Supprimer un vote",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/votes/{{voteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "votes",
+                "{{voteId}}"
+              ]
+            },
+            "description": "Supprime un vote.\n\n- 200 : le vote supprimé\n- 404 : introuvable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ticket types",
+      "description": "**Types de billets.** Uniquement pour un événement **public** avec `hasTicketing: true`, créés par un organisateur.\n\n| Champ | Type | Règle |\n|---|---|---|\n| event | id Event | obligatoire |\n| createdBy | id User | obligatoire, organisateur |\n| name | String | obligatoire |\n| price | Number | obligatoire, ≥ 0 |\n| quantity | Number | obligatoire, ≥ 1 (nombre limité de billets) |\n\n`GET /ticket-types/:id` renvoie aussi `sold` (vendus) et `remaining` (restants).",
+      "item": [
+        {
+          "name": "Créer un type de billet",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/ticket-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ticket-types"
+              ]
+            },
+            "description": "Crée un type de billet.\n\n- 201 : le type créé\n- 400 : champ manquant, ou billetterie non activée / événement privé\n- 403 : le créateur n'est pas organisateur\n- 404 : événement introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"{{eventId}}\",\n  \"createdBy\": \"{{userId}}\",\n  \"name\": \"Entrée standard\",\n  \"price\": 15,\n  \"quantity\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('ticketTypeId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les types de billets",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/ticket-types?event={{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ticket-types"
+              ],
+              "query": [
+                {
+                  "key": "event",
+                  "value": "{{eventId}}"
+                }
+              ]
+            },
+            "description": "Renvoie les types de billets. Filtre : `?event=<id>`.\n\n- 200 : tableau de types"
+          }
+        },
+        {
+          "name": "Afficher un type de billet",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/ticket-types/{{ticketTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ticket-types",
+                "{{ticketTypeId}}"
+              ]
+            },
+            "description": "Renvoie un type de billet par son id.\n\n- 200 : l'élément\n- 400 : id invalide\n- 404 : introuvable"
+          }
+        },
+        {
+          "name": "Modifier un type de billet",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/ticket-types/{{ticketTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ticket-types",
+                "{{ticketTypeId}}"
+              ]
+            },
+            "description": "Modifie le nom, le prix ou la quantité.\n\n- 200 : le type modifié\n- 404 : introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 12,\n  \"quantity\": 150\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Supprimer un type de billet",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/ticket-types/{{ticketTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ticket-types",
+                "{{ticketTypeId}}"
+              ]
+            },
+            "description": "Supprime un type de billet, seulement si aucun billet n'a été vendu.\n\n- 200 : le type supprimé\n- 404 : introuvable\n- 409 : des billets ont déjà été vendus"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tickets",
+      "description": "**Billets achetés.** Une personne extérieure (identifiée par son email) ne peut obtenir **qu'un seul billet par événement**. La vente s'arrête quand la quantité du type de billet est atteinte.\n\n| Champ | Type | Règle |\n|---|---|---|\n| ticketType | id TicketType | obligatoire |\n| event | id Event | automatique (repris du type) |\n| firstname | String | obligatoire |\n| lastname | String | obligatoire |\n| email | String | obligatoire, unique par événement |\n| address | { street, zipCode, city, country } | obligatoire (adresse complète) |\n| purchaseDate | Date | automatique |",
+      "item": [
+        {
+          "name": "Créer un billet",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tickets"
+              ]
+            },
+            "description": "Achète un billet.\n\n- 201 : le billet créé (avec `purchaseDate`)\n- 400 : champ manquant\n- 404 : type de billet introuvable\n- 409 : plus de billets disponibles, ou cette personne a déjà un billet pour l'événement",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticketType\": \"{{ticketTypeId}}\",\n  \"firstname\": \"Marie\",\n  \"lastname\": \"Martin\",\n  \"email\": \"marie.martin@mail.com\",\n  \"address\": {\n    \"street\": \"25 avenue des Champs-Élysées\",\n    \"zipCode\": \"75008\",\n    \"city\": \"Paris\",\n    \"country\": \"France\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('ticketId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les billets",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tickets?event={{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "event",
+                  "value": "{{eventId}}"
+                }
+              ]
+            },
+            "description": "Renvoie les billets avec leur type. Filtres : `?event=<id>` ou `?ticketType=<id>`.\n\n- 200 : tableau de billets"
+          }
+        },
+        {
+          "name": "Afficher un billet",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tickets/{{ticketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tickets",
+                "{{ticketId}}"
+              ]
+            },
+            "description": "Renvoie un billet par son id.\n\n- 200 : l'élément\n- 400 : id invalide\n- 404 : introuvable"
+          }
+        },
+        {
+          "name": "Modifier un billet",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/tickets/{{ticketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tickets",
+                "{{ticketId}}"
+              ]
+            },
+            "description": "Modifie les données de l'acheteur (firstname, lastname, email, address). Envoie l'adresse complète.\n\n- 200 : le billet modifié\n- 404 : introuvable\n- 409 : email déjà utilisé pour cet événement",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address\": {\n    \"street\": \"3 rue de la Paix\",\n    \"zipCode\": \"75002\",\n    \"city\": \"Paris\",\n    \"country\": \"France\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Supprimer un billet",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/tickets/{{ticketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tickets",
+                "{{ticketId}}"
+              ]
+            },
+            "description": "Annule un billet.\n\n- 200 : le billet supprimé\n- 404 : introuvable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Shopping items",
+      "description": "**Shopping list.** Uniquement si l'événement a `hasShoppingList: true`. Un participant (ou organisateur) indique ce qu'il apporte. **Chaque article est unique par événement** (« Chips » et « chips » comptent comme le même).\n\n| Champ | Type | Règle |\n|---|---|---|\n| event | id Event | obligatoire |\n| user | id User | obligatoire, participant ou organisateur |\n| name | String | obligatoire, unique par événement |\n| quantity | Number | obligatoire, ≥ 1 |\n| arrivalTime | Date | obligatoire (heure d'arrivée) |",
+      "item": [
+        {
+          "name": "Créer un article",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/shopping-items",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "shopping-items"
+              ]
+            },
+            "description": "Ajoute un article à la shopping list.\n\n- 201 : l'article créé\n- 400 : champ manquant ou shopping list non activée\n- 403 : l'utilisateur ne participe pas\n- 404 : événement introuvable\n- 409 : article déjà apporté par quelqu'un",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"{{eventId}}\",\n  \"user\": \"{{userId}}\",\n  \"name\": \"Chips\",\n  \"quantity\": 3,\n  \"arrivalTime\": \"2026-12-15T18:45:00.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('shoppingItemId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les articles",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/shopping-items?event={{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "shopping-items"
+              ],
+              "query": [
+                {
+                  "key": "event",
+                  "value": "{{eventId}}"
+                }
+              ]
+            },
+            "description": "Renvoie la shopping list, triée par heure d'arrivée. Filtre : `?event=<id>`.\n\n- 200 : tableau d'articles"
+          }
+        },
+        {
+          "name": "Afficher un article",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/shopping-items/{{shoppingItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "shopping-items",
+                "{{shoppingItemId}}"
+              ]
+            },
+            "description": "Renvoie un article par son id.\n\n- 200 : l'élément\n- 400 : id invalide\n- 404 : introuvable"
+          }
+        },
+        {
+          "name": "Modifier un article",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/shopping-items/{{shoppingItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "shopping-items",
+                "{{shoppingItemId}}"
+              ]
+            },
+            "description": "Modifie le nom, la quantité ou l'heure d'arrivée.\n\n- 200 : l'article modifié\n- 404 : introuvable\n- 409 : nom déjà pris pour cet événement",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Supprimer un article",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/shopping-items/{{shoppingItemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "shopping-items",
+                "{{shoppingItemId}}"
+              ]
+            },
+            "description": "Retire un article.\n\n- 200 : l'article supprimé\n- 404 : introuvable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Carpools (bonus)",
+      "description": "**Covoiturage (bonus).** Uniquement si l'événement a `hasCarpooling: true`. Un participant (ou organisateur) propose un trajet.\n\n| Champ | Type | Règle |\n|---|---|---|\n| event | id Event | obligatoire |\n| driver | id User | obligatoire, participant ou organisateur |\n| departurePlace | String | obligatoire |\n| departureTime | Date | obligatoire |\n| price | Number | obligatoire, ≥ 0 |\n| seats | Number | obligatoire, ≥ 1 |\n| maxDetour | Number | obligatoire, en minutes (ex. 30 → un trajet de 2h30 dure au maximum 3h) |",
+      "item": [
+        {
+          "name": "Créer un covoiturage",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/carpools",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "carpools"
+              ]
+            },
+            "description": "Propose un covoiturage.\n\n- 201 : le covoiturage créé\n- 400 : champ manquant ou covoiturage non activé\n- 403 : le conducteur ne participe pas\n- 404 : événement introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"{{eventId}}\",\n  \"driver\": \"{{userId}}\",\n  \"departurePlace\": \"Gare de Lyon-Part-Dieu\",\n  \"departureTime\": \"2026-12-15T14:00:00.000Z\",\n  \"price\": 25,\n  \"seats\": 3,\n  \"maxDetour\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('carpoolId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les covoiturages",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/carpools?event={{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "carpools"
+              ],
+              "query": [
+                {
+                  "key": "event",
+                  "value": "{{eventId}}"
+                }
+              ]
+            },
+            "description": "Renvoie les covoiturages, triés par heure de départ. Filtre : `?event=<id>`.\n\n- 200 : tableau de covoiturages"
+          }
+        },
+        {
+          "name": "Afficher un covoiturage",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/carpools/{{carpoolId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "carpools",
+                "{{carpoolId}}"
+              ]
+            },
+            "description": "Renvoie un covoiturage par son id.\n\n- 200 : l'élément\n- 400 : id invalide\n- 404 : introuvable"
+          }
+        },
+        {
+          "name": "Modifier un covoiturage",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/carpools/{{carpoolId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "carpools",
+                "{{carpoolId}}"
+              ]
+            },
+            "description": "Modifie le lieu, l'heure, le prix, les places ou le détour max.\n\n- 200 : le covoiturage modifié\n- 404 : introuvable",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seats\": 2,\n  \"price\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Supprimer un covoiturage",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/carpools/{{carpoolId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "carpools",
+                "{{carpoolId}}"
+              ]
+            },
+            "description": "Supprime un covoiturage.\n\n- 200 : le covoiturage supprimé\n- 404 : introuvable"
           }
         }
       ]

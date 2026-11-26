@@ -1,0 +1,29 @@
+import mongoose from 'mongoose';
+
+const Schema = new mongoose.Schema({
+  event: { type: mongoose.Schema.Types.ObjectId, ref: 'Event', required: true },
+  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  title: { type: String, required: true },
+  // Chaque question a un texte et une liste de réponses possibles
+  questions: [{
+    _id: false,
+    text: { type: String, required: true },
+    answers: [String]
+  }]
+}, {
+  collection: 'polls',
+  minimize: false,
+  versionKey: false,
+  timestamps: true
+}).set('toJSON', {
+  transform: (doc, ret) => {
+    const retUpdated = ret;
+    retUpdated.id = ret._id;
+
+    delete retUpdated._id;
+
+    return retUpdated;
+  }
+});
+
+export default Schema;
