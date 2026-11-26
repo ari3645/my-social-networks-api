@@ -1,0 +1,79 @@
+{
+  "info": {
+    "name": "My Social Networks API",
+    "description": "API REST (Node.js / Express / MongoDB) : utilisateurs, événements, groupes, fils de discussion, albums photo, sondages, billetterie, shopping list et covoiturage.\n\nToutes les réponses sont en JSON. En cas d'erreur, l'API renvoie `{ \"code\": <status>, \"message\": \"...\" }`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "userId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Users",
+      "description": "Gestion des utilisateurs. Attributs : firstname (obligatoire), lastname (obligatoire), email (obligatoire, unique), avatar, age, city.\n\nDeux utilisateurs ne peuvent pas avoir le même email : l'API renvoie alors 409.",
+      "item": [
+        {
+          "name": "Créer un utilisateur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('userId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/users", "host": ["{{baseUrl}}"], "path": ["users"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Jean\",\n  \"lastname\": \"Dupont\",\n  \"email\": \"jean.dupont@mail.com\",\n  \"avatar\": \"https://i.pravatar.cc/150?img=3\",\n  \"age\": 25,\n  \"city\": \"Paris\"\n}"
+            },
+            "description": "Crée un utilisateur.\n\n- 201 : l'utilisateur créé (avec son `id`)\n- 400 : champ obligatoire manquant ou invalide\n- 409 : email déjà utilisé"
+          }
+        },
+        {
+          "name": "Lister les utilisateurs",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/users", "host": ["{{baseUrl}}"], "path": ["users"] },
+            "description": "Renvoie la liste de tous les utilisateurs.\n\n- 200 : tableau d'utilisateurs"
+          }
+        },
+        {
+          "name": "Afficher un utilisateur",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/users/{{userId}}", "host": ["{{baseUrl}}"], "path": ["users", "{{userId}}"] },
+            "description": "Renvoie un utilisateur par son id.\n\n- 200 : l'utilisateur\n- 400 : id invalide\n- 404 : utilisateur introuvable"
+          }
+        },
+        {
+          "name": "Modifier un utilisateur",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/users/{{userId}}", "host": ["{{baseUrl}}"], "path": ["users", "{{userId}}"] },
+            "body": { "mode": "raw", "raw": "{\n  \"city\": \"Lyon\",\n  \"age\": 26\n}" },
+            "description": "Modifie un ou plusieurs champs d'un utilisateur.\n\n- 200 : l'utilisateur modifié\n- 400 : données ou id invalides\n- 404 : utilisateur introuvable\n- 409 : email déjà utilisé"
+          }
+        },
+        {
+          "name": "Supprimer un utilisateur",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/users/{{userId}}", "host": ["{{baseUrl}}"], "path": ["users", "{{userId}}"] },
+            "description": "Supprime un utilisateur.\n\n- 200 : l'utilisateur supprimé\n- 400 : id invalide\n- 404 : utilisateur introuvable"
+          }
+        }
+      ]
+    }
+  ]
+}
