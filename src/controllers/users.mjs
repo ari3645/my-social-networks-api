@@ -1,33 +1,15 @@
-import UserModel from '../models/user.mjs';
+import bcrypt from 'bcryptjs';
 
+import UserModel from '../models/user.mjs';
+import sendError from '../utils/errors.mjs';
+
+// La création d'un utilisateur se fait avec POST /auth/register
 const Users = class Users {
   constructor(app, connect) {
     this.app = app;
     this.UserModel = connect.model('User', UserModel);
 
     this.run();
-  }
-
-  // POST /users -> créer un utilisateur
-  create() {
-    this.app.post('/users', async (req, res) => {
-      try {
-        const user = new this.UserModel(req.body);
-        const savedUser = await user.save();
-
-        res.status(201).json(savedUser);
-      } catch (err) {
-        console.error(`[ERROR] POST /users -> ${err}`);
-
-        // 11000 = doublon sur un champ unique (ici l'email)
-        if (err.code === 11000) {
-          res.status(409).json({ code: 409, message: 'Email already exists' });
-          return;
-        }
-
-        res.status(400).json({ code: 400, message: 'Bad request' });
-      }
-    });
   }
 
   // GET /users -> récupérer tous les utilisateurs
@@ -39,7 +21,7 @@ const Users = class Users {
         res.status(200).json(users);
       } catch (err) {
         console.error(`[ERROR] GET /users -> ${err}`);
-        res.status(500).json({ code: 500, message: 'Internal Server error' });
+        sendError(res, err);
       }
     });
   }
@@ -58,27 +40,38 @@ const Users = class Users {
         res.status(200).json(user);
       } catch (err) {
         console.error(`[ERROR] GET /users/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
 
-  // PUT /users/:id -> modifier un utilisateur
+  // PUT /users/:id -> modifier son propre compte
   update() {
     this.app.put('/users/:id', async (req, res) => {
       try {
-        const user = await this.UserModel.findByIdAndUpdate(
-          req.params.id,
-          req.body,
-          { new: true, runValidators: true }
-        );
+        if (req.params.id !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'You can only modify your own account' });
+          return;
+        }
+
+        const user = await this.UserModel.findById(req.params.id);
 
         if (!user) {
           res.status(404).json({ code: 404, message: 'User not found' });
           return;
         }
 
-        res.status(200).json(user);
+        user.set(req.body);
+        await user.validate();
+
+        // Nouveau mot de passe : on le hashe avant de l'enregistrer
+        if (req.body.password !== undefined) {
+          user.password = await bcrypt.hash(user.password, 10);
+        }
+
+        const savedUser = await user.save({ validateBeforeSave: false });
+
+        res.status(200).json(savedUser);
       } catch (err) {
         console.error(`[ERROR] PUT /users/:id -> ${err}`);
 
@@ -87,15 +80,20 @@ const Users = class Users {
           return;
         }
 
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
 
-  // DELETE /users/:id -> supprimer un utilisateur
+  // DELETE /users/:id -> supprimer son propre compte
   delete() {
     this.app.delete('/users/:id', async (req, res) => {
       try {
+        if (req.params.id !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'You can only delete your own account' });
+          return;
+        }
+
         const user = await this.UserModel.findByIdAndDelete(req.params.id);
 
         if (!user) {
@@ -106,13 +104,12 @@ const Users = class Users {
         res.status(200).json(user);
       } catch (err) {
         console.error(`[ERROR] DELETE /users/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
 
   run() {
-    this.create();
     this.showAll();
     this.showById();
     this.update();

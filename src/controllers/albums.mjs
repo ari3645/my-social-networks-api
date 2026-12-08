@@ -1,4 +1,8 @@
+import mongoose from 'mongoose';
+
 import AlbumModel from '../models/album.mjs';
+import sendError from '../utils/errors.mjs';
+import getEventAccess from '../utils/event-access.mjs';
 
 const Albums = class Albums {
   constructor(app, connect) {
@@ -17,10 +21,16 @@ const Albums = class Albums {
 
         await album.validate();
 
-        const event = await this.connect.model('Event').findById(album.event);
+        const access = await getEventAccess(this.connect, album.event, req.user.id);
 
-        if (!event) {
+        if (!access.event) {
           res.status(404).json({ code: 404, message: 'Event not found' });
+          return;
+        }
+
+        // Seul un organisateur de l'événement crée un album
+        if (access.role !== 'organizer') {
+          res.status(403).json({ code: 403, message: 'Only an organizer of the event can create an album' });
           return;
         }
 
@@ -29,7 +39,7 @@ const Albums = class Albums {
         res.status(201).json(savedAlbum);
       } catch (err) {
         console.error(`[ERROR] POST /albums -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -47,7 +57,7 @@ const Albums = class Albums {
         res.status(200).json(albums);
       } catch (err) {
         console.error(`[ERROR] GET /albums -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -66,7 +76,7 @@ const Albums = class Albums {
         res.status(200).json(album);
       } catch (err) {
         console.error(`[ERROR] GET /albums/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -75,6 +85,19 @@ const Albums = class Albums {
   update() {
     this.app.put('/albums/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.AlbumModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Album not found' });
+          return;
+        }
+
+        if ((await getEventAccess(this.connect, existing.event, req.user.id)).role !== 'organizer') {
+          res.status(403).json({ code: 403, message: 'Only an organizer of the event can do this' });
+          return;
+        }
+
         const album = await this.AlbumModel.findByIdAndUpdate(
           req.params.id,
           { name: req.body.name, description: req.body.description },
@@ -89,7 +112,7 @@ const Albums = class Albums {
         res.status(200).json(album);
       } catch (err) {
         console.error(`[ERROR] PUT /albums/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -98,6 +121,19 @@ const Albums = class Albums {
   delete() {
     this.app.delete('/albums/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.AlbumModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Album not found' });
+          return;
+        }
+
+        if ((await getEventAccess(this.connect, existing.event, req.user.id)).role !== 'organizer') {
+          res.status(403).json({ code: 403, message: 'Only an organizer of the event can do this' });
+          return;
+        }
+
         const album = await this.AlbumModel.findByIdAndDelete(req.params.id);
 
         if (!album) {
@@ -108,13 +144,14 @@ const Albums = class Albums {
         const photos = await this.connect.model('Photo').find({ album: album.id });
         const photoIds = photos.map((photo) => photo.id);
 
-        await this.connect.model('PhotoComment').deleteMany({ photo: { $in: photoIds } });
+        // trusted() : $in est voulu ici (sinon sanitizeFilter le neutraliserait)
+        await this.connect.model('PhotoComment').deleteMany({ photo: mongoose.trusted({ $in: photoIds }) });
         await this.connect.model('Photo').deleteMany({ album: album.id });
 
         res.status(200).json(album);
       } catch (err) {
         console.error(`[ERROR] DELETE /albums/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }

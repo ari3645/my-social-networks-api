@@ -2,8 +2,8 @@ import mongoose from 'mongoose';
 
 const Schema = new mongoose.Schema({
   event: { type: mongoose.Schema.Types.ObjectId, ref: 'Event', required: true },
-  name: { type: String, required: true },
-  description: String
+  name: { type: String, required: true, trim: true, maxlength: 100 },
+  description: { type: String, trim: true, maxlength: 2000 }
 }, {
   collection: 'albums',
   minimize: false,

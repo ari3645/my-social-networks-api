@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 
 const Schema = new mongoose.Schema({
-  title: { type: String, required: true },
+  title: { type: String, required: true, trim: true, maxlength: 150 },
   // Un fil est lié à 1 groupe OU à 1 événement (jamais les deux)
   group: { type: mongoose.Schema.Types.ObjectId, ref: 'Group', default: null },
   event: { type: mongoose.Schema.Types.ObjectId, ref: 'Event', default: null }

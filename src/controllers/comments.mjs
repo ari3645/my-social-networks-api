@@ -1,5 +1,6 @@
 import CommentModel from '../models/comment.mjs';
 import getThreadAccess from '../utils/thread-access.mjs';
+import sendError from '../utils/errors.mjs';
 
 const Comments = class Comments {
   constructor(app, connect) {
@@ -14,7 +15,7 @@ const Comments = class Comments {
   create() {
     this.app.post('/comments', async (req, res) => {
       try {
-        const comment = new this.CommentModel(req.body);
+        const comment = new this.CommentModel({ ...req.body, author: req.user.id });
 
         // Champs obligatoires présents et valides ? (sinon -> catch -> 400)
         await comment.validate();
@@ -46,7 +47,7 @@ const Comments = class Comments {
         res.status(201).json(savedComment);
       } catch (err) {
         console.error(`[ERROR] POST /comments -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -66,7 +67,7 @@ const Comments = class Comments {
         res.status(200).json(comments);
       } catch (err) {
         console.error(`[ERROR] GET /comments -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -86,7 +87,7 @@ const Comments = class Comments {
         res.status(200).json(comment);
       } catch (err) {
         console.error(`[ERROR] GET /comments/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -95,6 +96,19 @@ const Comments = class Comments {
   update() {
     this.app.put('/comments/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.CommentModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Comment not found' });
+          return;
+        }
+
+        if (String(existing.author) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'Only the author can do this' });
+          return;
+        }
+
         const comment = await this.CommentModel.findByIdAndUpdate(
           req.params.id,
           { content: req.body.content },
@@ -109,7 +123,7 @@ const Comments = class Comments {
         res.status(200).json(comment);
       } catch (err) {
         console.error(`[ERROR] PUT /comments/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -118,6 +132,19 @@ const Comments = class Comments {
   delete() {
     this.app.delete('/comments/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.CommentModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Comment not found' });
+          return;
+        }
+
+        if (String(existing.author) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'Only the author can do this' });
+          return;
+        }
+
         const comment = await this.CommentModel.findByIdAndDelete(req.params.id);
 
         if (!comment) {
@@ -128,7 +155,7 @@ const Comments = class Comments {
         res.status(200).json(comment);
       } catch (err) {
         console.error(`[ERROR] DELETE /comments/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }

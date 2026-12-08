@@ -1,4 +1,5 @@
 import EventModel from '../models/event.mjs';
+import sendError from '../utils/errors.mjs';
 
 const Events = class Events {
   constructor(app, connect) {
@@ -30,7 +31,14 @@ const Events = class Events {
   create() {
     this.app.post('/events', async (req, res) => {
       try {
-        const event = new this.EventModel(req.body);
+        // L'utilisateur connecté est automatiquement le 1er organisateur
+        const others = Array.isArray(req.body.organizers)
+          ? req.body.organizers.filter((id) => id !== req.user.id)
+          : [];
+        const event = new this.EventModel({ ...req.body, organizers: [req.user.id, ...others] });
+
+        await event.validate();
+
         const error = this.checkEvent(event);
 
         if (error) {
@@ -69,7 +77,7 @@ const Events = class Events {
         res.status(201).json(savedEvent);
       } catch (err) {
         console.error(`[ERROR] POST /events -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -85,7 +93,7 @@ const Events = class Events {
         res.status(200).json(events);
       } catch (err) {
         console.error(`[ERROR] GET /events -> ${err}`);
-        res.status(500).json({ code: 500, message: 'Internal Server error' });
+        sendError(res, err);
       }
     });
   }
@@ -106,7 +114,7 @@ const Events = class Events {
         res.status(200).json(event);
       } catch (err) {
         console.error(`[ERROR] GET /events/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -119,6 +127,12 @@ const Events = class Events {
 
         if (!event) {
           res.status(404).json({ code: 404, message: 'Event not found' });
+          return;
+        }
+
+        // Seul un organisateur peut modifier l'événement
+        if (!event.organizers.includes(req.user.id)) {
+          res.status(403).json({ code: 403, message: 'Only an organizer of this event can do this' });
           return;
         }
 
@@ -136,7 +150,7 @@ const Events = class Events {
         res.status(200).json(savedEvent);
       } catch (err) {
         console.error(`[ERROR] PUT /events/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -145,6 +159,19 @@ const Events = class Events {
   delete() {
     this.app.delete('/events/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.EventModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Event not found' });
+          return;
+        }
+
+        if (!existing.organizers.includes(req.user.id)) {
+          res.status(403).json({ code: 403, message: 'Only an organizer of this event can do this' });
+          return;
+        }
+
         const event = await this.EventModel.findByIdAndDelete(req.params.id);
 
         if (!event) {
@@ -155,7 +182,7 @@ const Events = class Events {
         res.status(200).json(event);
       } catch (err) {
         console.error(`[ERROR] DELETE /events/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }

@@ -1,5 +1,6 @@
 import TicketTypeModel from '../models/ticket-type.mjs';
 import getEventAccess from '../utils/event-access.mjs';
+import sendError from '../utils/errors.mjs';
 
 const TicketTypes = class TicketTypes {
   constructor(app, connect) {
@@ -14,7 +15,7 @@ const TicketTypes = class TicketTypes {
   create() {
     this.app.post('/ticket-types', async (req, res) => {
       try {
-        const ticketType = new this.TicketTypeModel(req.body);
+        const ticketType = new this.TicketTypeModel({ ...req.body, createdBy: req.user.id });
 
         await ticketType.validate();
 
@@ -41,7 +42,7 @@ const TicketTypes = class TicketTypes {
         res.status(201).json(savedTicketType);
       } catch (err) {
         console.error(`[ERROR] POST /ticket-types -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -59,7 +60,7 @@ const TicketTypes = class TicketTypes {
         res.status(200).json(ticketTypes);
       } catch (err) {
         console.error(`[ERROR] GET /ticket-types -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -84,7 +85,7 @@ const TicketTypes = class TicketTypes {
         });
       } catch (err) {
         console.error(`[ERROR] GET /ticket-types/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -93,6 +94,19 @@ const TicketTypes = class TicketTypes {
   update() {
     this.app.put('/ticket-types/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.TicketTypeModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Ticket type not found' });
+          return;
+        }
+
+        if (String(existing.createdBy) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'Only the creator of this ticket type can do this' });
+          return;
+        }
+
         const ticketType = await this.TicketTypeModel.findByIdAndUpdate(
           req.params.id,
           { name: req.body.name, price: req.body.price, quantity: req.body.quantity },
@@ -107,7 +121,7 @@ const TicketTypes = class TicketTypes {
         res.status(200).json(ticketType);
       } catch (err) {
         console.error(`[ERROR] PUT /ticket-types/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -116,6 +130,19 @@ const TicketTypes = class TicketTypes {
   delete() {
     this.app.delete('/ticket-types/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.TicketTypeModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Ticket type not found' });
+          return;
+        }
+
+        if (String(existing.createdBy) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'Only the creator of this ticket type can do this' });
+          return;
+        }
+
         const sold = await this.connect.model('Ticket').countDocuments({ ticketType: req.params.id });
 
         if (sold > 0) {
@@ -133,7 +160,7 @@ const TicketTypes = class TicketTypes {
         res.status(200).json(ticketType);
       } catch (err) {
         console.error(`[ERROR] DELETE /ticket-types/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }

@@ -1,4 +1,8 @@
+import mongoose from 'mongoose';
+
 import ThreadModel from '../models/thread.mjs';
+import sendError from '../utils/errors.mjs';
+import getThreadAccess from '../utils/thread-access.mjs';
 
 const Threads = class Threads {
   constructor(app, connect) {
@@ -31,12 +35,20 @@ const Threads = class Threads {
           return;
         }
 
+        // Il faut faire partie du groupe / de l'événement pour y ouvrir un fil
+        const access = await getThreadAccess(this.connect, thread, req.user.id);
+
+        if (!access.role) {
+          res.status(403).json({ code: 403, message: 'You must be a member of the group or event' });
+          return;
+        }
+
         const savedThread = await thread.save();
 
         res.status(201).json(savedThread);
       } catch (err) {
         console.error(`[ERROR] POST /threads -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -55,7 +67,7 @@ const Threads = class Threads {
         res.status(200).json(threads);
       } catch (err) {
         console.error(`[ERROR] GET /threads -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -74,7 +86,7 @@ const Threads = class Threads {
         res.status(200).json(thread);
       } catch (err) {
         console.error(`[ERROR] GET /threads/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -83,6 +95,19 @@ const Threads = class Threads {
   update() {
     this.app.put('/threads/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.ThreadModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Thread not found' });
+          return;
+        }
+
+        if ((await getThreadAccess(this.connect, existing, req.user.id)).role !== 'admin') {
+          res.status(403).json({ code: 403, message: 'Only a group admin or an event organizer can do this' });
+          return;
+        }
+
         // Seul le titre est modifiable : on ne change pas le groupe/événement d'un fil
         const thread = await this.ThreadModel.findByIdAndUpdate(
           req.params.id,
@@ -98,7 +123,7 @@ const Threads = class Threads {
         res.status(200).json(thread);
       } catch (err) {
         console.error(`[ERROR] PUT /threads/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -107,6 +132,19 @@ const Threads = class Threads {
   delete() {
     this.app.delete('/threads/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.ThreadModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Thread not found' });
+          return;
+        }
+
+        if ((await getThreadAccess(this.connect, existing, req.user.id)).role !== 'admin') {
+          res.status(403).json({ code: 403, message: 'Only a group admin or an event organizer can do this' });
+          return;
+        }
+
         const thread = await this.ThreadModel.findByIdAndDelete(req.params.id);
 
         if (!thread) {
@@ -117,13 +155,14 @@ const Threads = class Threads {
         const messages = await this.connect.model('Message').find({ thread: thread.id });
         const messageIds = messages.map((message) => message.id);
 
-        await this.connect.model('Comment').deleteMany({ message: { $in: messageIds } });
+        // trusted() : $in est voulu ici (sinon sanitizeFilter le neutraliserait)
+        await this.connect.model('Comment').deleteMany({ message: mongoose.trusted({ $in: messageIds }) });
         await this.connect.model('Message').deleteMany({ thread: thread.id });
 
         res.status(200).json(thread);
       } catch (err) {
         console.error(`[ERROR] DELETE /threads/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }

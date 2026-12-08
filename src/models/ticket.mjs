@@ -4,14 +4,14 @@ const Schema = new mongoose.Schema({
   ticketType: { type: mongoose.Schema.Types.ObjectId, ref: 'TicketType', required: true },
   // Rempli automatiquement à partir du type de billet
   event: { type: mongoose.Schema.Types.ObjectId, ref: 'Event', required: true },
-  firstname: { type: String, required: true },
-  lastname: { type: String, required: true },
-  email: { type: String, required: true, trim: true, lowercase: true },
+  firstname: { type: String, required: true, trim: true, maxlength: 100 },
+  lastname: { type: String, required: true, trim: true, maxlength: 100 },
+  email: { type: String, required: true, trim: true, lowercase: true, match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'email is not valid'] },
   address: {
-    street: { type: String, required: true },
-    zipCode: { type: String, required: true },
-    city: { type: String, required: true },
-    country: { type: String, required: true }
+    street: { type: String, required: true, trim: true, maxlength: 200 },
+    zipCode: { type: String, required: true, trim: true, match: [/^[A-Za-z0-9 -]{3,10}$/, 'zipCode is not valid'] },
+    city: { type: String, required: true, trim: true, maxlength: 100 },
+    country: { type: String, required: true, trim: true, maxlength: 100 }
   },
   purchaseDate: { type: Date, default: Date.now }
 }, {

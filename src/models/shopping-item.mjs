@@ -4,8 +4,8 @@ const Schema = new mongoose.Schema({
   event: { type: mongoose.Schema.Types.ObjectId, ref: 'Event', required: true },
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   // trim + lowercase : "Chips" et " chips " sont considérés comme le même article
-  name: { type: String, required: true, trim: true, lowercase: true },
-  quantity: { type: Number, required: true, min: 1 },
+  name: { type: String, required: true, trim: true, lowercase: true, maxlength: 100 },
+  quantity: { type: Number, required: true, min: 1, max: 1000 },
   arrivalTime: { type: Date, required: true }
 }, {
   collection: 'shopping_items',

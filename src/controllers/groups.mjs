@@ -1,4 +1,5 @@
 import GroupModel from '../models/group.mjs';
+import sendError from '../utils/errors.mjs';
 
 const Groups = class Groups {
   constructor(app, connect) {
@@ -25,7 +26,21 @@ const Groups = class Groups {
   create() {
     this.app.post('/groups', async (req, res) => {
       try {
-        const group = new this.GroupModel(req.body);
+        // Le créateur (utilisateur connecté) est automatiquement admin et membre
+        const otherAdmins = Array.isArray(req.body.admins)
+          ? req.body.admins.filter((id) => id !== req.user.id)
+          : [];
+        const otherMembers = Array.isArray(req.body.members)
+          ? req.body.members.filter((id) => id !== req.user.id)
+          : [];
+        const group = new this.GroupModel({
+          ...req.body,
+          admins: [req.user.id, ...otherAdmins],
+          members: [req.user.id, ...otherMembers]
+        });
+
+        await group.validate();
+
         const error = this.checkGroup(group);
 
         if (error) {
@@ -38,7 +53,7 @@ const Groups = class Groups {
         res.status(201).json(savedGroup);
       } catch (err) {
         console.error(`[ERROR] POST /groups -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -54,7 +69,7 @@ const Groups = class Groups {
         res.status(200).json(groups);
       } catch (err) {
         console.error(`[ERROR] GET /groups -> ${err}`);
-        res.status(500).json({ code: 500, message: 'Internal Server error' });
+        sendError(res, err);
       }
     });
   }
@@ -75,7 +90,7 @@ const Groups = class Groups {
         res.status(200).json(group);
       } catch (err) {
         console.error(`[ERROR] GET /groups/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -88,6 +103,12 @@ const Groups = class Groups {
 
         if (!group) {
           res.status(404).json({ code: 404, message: 'Group not found' });
+          return;
+        }
+
+        // Seul un admin peut modifier le groupe
+        if (!group.admins.includes(req.user.id)) {
+          res.status(403).json({ code: 403, message: 'Only an admin of this group can do this' });
           return;
         }
 
@@ -104,7 +125,7 @@ const Groups = class Groups {
         res.status(200).json(savedGroup);
       } catch (err) {
         console.error(`[ERROR] PUT /groups/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -113,6 +134,19 @@ const Groups = class Groups {
   delete() {
     this.app.delete('/groups/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.GroupModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Group not found' });
+          return;
+        }
+
+        if (!existing.admins.includes(req.user.id)) {
+          res.status(403).json({ code: 403, message: 'Only an admin of this group can do this' });
+          return;
+        }
+
         const group = await this.GroupModel.findByIdAndDelete(req.params.id);
 
         if (!group) {
@@ -123,7 +157,7 @@ const Groups = class Groups {
         res.status(200).json(group);
       } catch (err) {
         console.error(`[ERROR] DELETE /groups/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }

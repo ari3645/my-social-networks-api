@@ -1,22 +1,28 @@
 {
   "name": "my-social-networks-api",
-  "version": "1.0.0",
-  "description": "My Social Networks API - Node.js / Express / MongoDB",
+  "version": "2.0.0",
+  "description": "My Social Networks API - Node.js / Express / MongoDB, sécurisée (JWT, Helmet, CORS, rate limit, HTTPS)",
   "main": "src/index.mjs",
   "scripts": {
     "start": "node src/index.mjs",
-    "dev": "nodemon src/index.mjs"
+    "dev": "nodemon src/index.mjs",
+    "audit": "npm audit",
+    "audit:fix": "npm audit fix"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.2",
     "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "express": "^4.21.1",
-    "mongoose": "^8.8.0"
+    "dotenv": "^17.2.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.0.1",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^9.0.0"
   },
   "devDependencies": {
-    "nodemon": "^3.1.7"
+    "nodemon": "^3.1.10"
   }
 }

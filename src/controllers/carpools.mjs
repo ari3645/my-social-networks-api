@@ -1,5 +1,6 @@
 import CarpoolModel from '../models/carpool.mjs';
 import getEventAccess from '../utils/event-access.mjs';
+import sendError from '../utils/errors.mjs';
 
 const Carpools = class Carpools {
   constructor(app, connect) {
@@ -14,7 +15,7 @@ const Carpools = class Carpools {
   create() {
     this.app.post('/carpools', async (req, res) => {
       try {
-        const carpool = new this.CarpoolModel(req.body);
+        const carpool = new this.CarpoolModel({ ...req.body, driver: req.user.id });
 
         await carpool.validate();
 
@@ -40,7 +41,7 @@ const Carpools = class Carpools {
         res.status(201).json(savedCarpool);
       } catch (err) {
         console.error(`[ERROR] POST /carpools -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -60,7 +61,7 @@ const Carpools = class Carpools {
         res.status(200).json(carpools);
       } catch (err) {
         console.error(`[ERROR] GET /carpools -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -80,7 +81,7 @@ const Carpools = class Carpools {
         res.status(200).json(carpool);
       } catch (err) {
         console.error(`[ERROR] GET /carpools/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -89,6 +90,19 @@ const Carpools = class Carpools {
   update() {
     this.app.put('/carpools/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.CarpoolModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Carpool not found' });
+          return;
+        }
+
+        if (String(existing.driver) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'Only the driver can do this' });
+          return;
+        }
+
         // On ne change ni l'événement ni le conducteur
         const carpool = await this.CarpoolModel.findByIdAndUpdate(
           req.params.id,
@@ -110,7 +124,7 @@ const Carpools = class Carpools {
         res.status(200).json(carpool);
       } catch (err) {
         console.error(`[ERROR] PUT /carpools/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -119,6 +133,19 @@ const Carpools = class Carpools {
   delete() {
     this.app.delete('/carpools/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.CarpoolModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Carpool not found' });
+          return;
+        }
+
+        if (String(existing.driver) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'Only the driver can do this' });
+          return;
+        }
+
         const carpool = await this.CarpoolModel.findByIdAndDelete(req.params.id);
 
         if (!carpool) {
@@ -129,7 +156,7 @@ const Carpools = class Carpools {
         res.status(200).json(carpool);
       } catch (err) {
         console.error(`[ERROR] DELETE /carpools/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }

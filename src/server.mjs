@@ -1,9 +1,15 @@
+import fs from 'node:fs';
+import https from 'node:https';
+
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import mongoose from 'mongoose';
+import { rateLimit } from 'express-rate-limit';
 
 import config from './config.mjs';
 import routes from './controllers/index.mjs';
+import authenticate from './middlewares/auth.mjs';
 
 const Server = class Server {
   constructor() {
@@ -12,6 +18,9 @@ const Server = class Server {
   }
 
   async dbConnect() {
+    // Protection contre les injections d'opérateurs MongoDB ({ "$gt": "" }...)
+    mongoose.set('sanitizeFilter', true);
+
     this.connect = mongoose.createConnection(this.config.mongodbUri);
 
     this.connect.on('error', (err) => {
@@ -26,10 +35,60 @@ const Server = class Server {
     console.log('[INFO] Connecté à MongoDB');
   }
 
+  security() {
+    // 1. Helmet : en-têtes HTTP de sécurité (XSS, clickjacking, sniffing...)
+    this.app.use(helmet());
+
+    // 1. CORS : seules les origines listées dans CORS_ORIGINS sont autorisées.
+    // Les requêtes sans origine (Postman, curl) restent acceptées.
+    this.app.use(cors({
+      origin: (origin, callback) => {
+        if (!origin || this.config.corsOrigins.includes(origin)) {
+          callback(null, true);
+          return;
+        }
+
+        const err = new Error('Origin not allowed by CORS');
+        err.status = 403;
+        callback(err);
+      },
+      methods: ['GET', 'POST', 'PUT', 'DELETE'],
+      allowedHeaders: ['Content-Type', 'Authorization']
+    }));
+
+    // 4. Rate limiting : 100 requêtes par heure et par IP (configurable dans .env)
+    this.app.use(rateLimit({
+      windowMs: this.config.rateLimit.windowMinutes * 60 * 1000,
+      limit: this.config.rateLimit.max,
+      standardHeaders: 'draft-7',
+      legacyHeaders: false,
+      message: { code: 429, message: 'Too many requests, please try again later' }
+    }));
+
+    // Limite plus stricte sur la connexion, contre les attaques par force brute
+    this.app.use('/auth/login', rateLimit({
+      windowMs: 15 * 60 * 1000,
+      limit: 10,
+      skipSuccessfulRequests: true,
+      standardHeaders: 'draft-7',
+      legacyHeaders: false,
+      message: { code: 429, message: 'Too many login attempts, please try again in 15 minutes' }
+    }));
+  }
+
   middleware() {
-    this.app.use(cors());
-    this.app.use(express.json({ limit: '10mb' }));
-    this.app.use(express.urlencoded({ extended: true }));
+    // Taille du body limitée pour éviter les requêtes énormes
+    this.app.use(express.json({ limit: '1mb' }));
+    this.app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+    // Avec Express 5, req.body vaut undefined s'il n'y a pas de body
+    this.app.use((req, res, next) => {
+      if (!req.body) req.body = {};
+      next();
+    });
+
+    // 2. Vérification du token JWT (sauf routes publiques)
+    this.app.use(authenticate);
   }
 
   routes() {
@@ -42,6 +101,7 @@ const Server = class Server {
       });
     });
 
+    new routes.Auth(this.app, this.connect);
     new routes.Users(this.app, this.connect);
     new routes.Events(this.app, this.connect);
     new routes.Groups(this.app, this.connect);
@@ -58,23 +118,68 @@ const Server = class Server {
     new routes.ShoppingItems(this.app, this.connect);
     new routes.Carpools(this.app, this.connect);
 
-    // 404 pour toute route inconnue (toujours en dernier)
+    // 404 pour toute route inconnue
     this.app.use((req, res) => {
       res.status(404).json({ code: 404, message: 'Not Found' });
+    });
+  }
+
+  // 6. Gestion des erreurs : réponse claire, sans stack ni détail interne
+  errorHandler() {
+    // eslint-disable-next-line no-unused-vars
+    this.app.use((err, req, res, next) => {
+      console.error(`[ERROR] ${req.method} ${req.path} -> ${err.stack || err}`);
+
+      if (err.type === 'entity.parse.failed') {
+        res.status(400).json({ code: 400, message: 'Invalid JSON body' });
+        return;
+      }
+
+      if (err.type === 'entity.too.large') {
+        res.status(413).json({ code: 413, message: 'Request body too large' });
+        return;
+      }
+
+      if (err.status === 403) {
+        res.status(403).json({ code: 403, message: err.message });
+        return;
+      }
+
+      res.status(500).json({ code: 500, message: 'Internal Server error' });
+    });
+  }
+
+  // 5. HTTPS avec un certificat auto-signé (ou HTTP si HTTPS=false)
+  listen() {
+    const { port } = this.config;
+
+    if (!this.config.https.enabled) {
+      this.app.listen(port, () => {
+        console.log(`[INFO] API démarrée sur http://localhost:${port}`);
+      });
+      return;
+    }
+
+    const options = {
+      key: fs.readFileSync(this.config.https.keyPath),
+      cert: fs.readFileSync(this.config.https.certPath)
+    };
+
+    https.createServer(options, this.app).listen(port, () => {
+      console.log(`[INFO] API démarrée sur https://localhost:${port}`);
     });
   }
 
   async run() {
     try {
       await this.dbConnect();
+      this.security();
       this.middleware();
       this.routes();
-
-      this.app.listen(this.config.port, () => {
-        console.log(`[INFO] API démarrée sur http://localhost:${this.config.port}`);
-      });
+      this.errorHandler();
+      this.listen();
     } catch (err) {
-      console.error(`[ERROR] Démarrage impossible -> ${err}`);
+      console.error(`[ERROR] Démarrage impossible -> ${err.message}`);
       process.exit(1);
     }
   }

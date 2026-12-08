@@ -1,5 +1,6 @@
 import PhotoModel from '../models/photo.mjs';
 import getEventAccess from '../utils/event-access.mjs';
+import sendError from '../utils/errors.mjs';
 
 const Photos = class Photos {
   constructor(app, connect) {
@@ -14,7 +15,7 @@ const Photos = class Photos {
   create() {
     this.app.post('/photos', async (req, res) => {
       try {
-        const photo = new this.PhotoModel(req.body);
+        const photo = new this.PhotoModel({ ...req.body, author: req.user.id });
 
         await photo.validate();
 
@@ -38,7 +39,7 @@ const Photos = class Photos {
         res.status(201).json(savedPhoto);
       } catch (err) {
         console.error(`[ERROR] POST /photos -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -57,7 +58,7 @@ const Photos = class Photos {
         res.status(200).json(photos);
       } catch (err) {
         console.error(`[ERROR] GET /photos -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -77,7 +78,7 @@ const Photos = class Photos {
         res.status(200).json(photo);
       } catch (err) {
         console.error(`[ERROR] GET /photos/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -86,6 +87,19 @@ const Photos = class Photos {
   update() {
     this.app.put('/photos/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.PhotoModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Photo not found' });
+          return;
+        }
+
+        if (String(existing.author) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'Only the author can do this' });
+          return;
+        }
+
         const photo = await this.PhotoModel.findByIdAndUpdate(
           req.params.id,
           { url: req.body.url, caption: req.body.caption },
@@ -100,7 +114,7 @@ const Photos = class Photos {
         res.status(200).json(photo);
       } catch (err) {
         console.error(`[ERROR] PUT /photos/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -109,6 +123,19 @@ const Photos = class Photos {
   delete() {
     this.app.delete('/photos/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.PhotoModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Photo not found' });
+          return;
+        }
+
+        if (String(existing.author) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'Only the author can do this' });
+          return;
+        }
+
         const photo = await this.PhotoModel.findByIdAndDelete(req.params.id);
 
         if (!photo) {
@@ -121,7 +148,7 @@ const Photos = class Photos {
         res.status(200).json(photo);
       } catch (err) {
         console.error(`[ERROR] DELETE /photos/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }

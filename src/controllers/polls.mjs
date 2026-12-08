@@ -1,5 +1,6 @@
 import PollModel from '../models/poll.mjs';
 import getEventAccess from '../utils/event-access.mjs';
+import sendError from '../utils/errors.mjs';
 
 const Polls = class Polls {
   constructor(app, connect) {
@@ -29,7 +30,7 @@ const Polls = class Polls {
   create() {
     this.app.post('/polls', async (req, res) => {
       try {
-        const poll = new this.PollModel(req.body);
+        const poll = new this.PollModel({ ...req.body, createdBy: req.user.id });
 
         await poll.validate();
 
@@ -57,7 +58,7 @@ const Polls = class Polls {
         res.status(201).json(savedPoll);
       } catch (err) {
         console.error(`[ERROR] POST /polls -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -75,7 +76,7 @@ const Polls = class Polls {
         res.status(200).json(polls);
       } catch (err) {
         console.error(`[ERROR] GET /polls -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -94,7 +95,7 @@ const Polls = class Polls {
         res.status(200).json(poll);
       } catch (err) {
         console.error(`[ERROR] GET /polls/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -127,7 +128,7 @@ const Polls = class Polls {
         });
       } catch (err) {
         console.error(`[ERROR] GET /polls/:id/results -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -140,6 +141,11 @@ const Polls = class Polls {
 
         if (!poll) {
           res.status(404).json({ code: 404, message: 'Poll not found' });
+          return;
+        }
+
+        if (String(poll.createdBy) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'Only the creator of this poll can do this' });
           return;
         }
 
@@ -159,7 +165,7 @@ const Polls = class Polls {
         res.status(200).json(savedPoll);
       } catch (err) {
         console.error(`[ERROR] PUT /polls/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -168,6 +174,19 @@ const Polls = class Polls {
   delete() {
     this.app.delete('/polls/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.PollModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Poll not found' });
+          return;
+        }
+
+        if (String(existing.createdBy) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'Only the creator of this poll can do this' });
+          return;
+        }
+
         const poll = await this.PollModel.findByIdAndDelete(req.params.id);
 
         if (!poll) {
@@ -180,7 +199,7 @@ const Polls = class Polls {
         res.status(200).json(poll);
       } catch (err) {
         console.error(`[ERROR] DELETE /polls/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }

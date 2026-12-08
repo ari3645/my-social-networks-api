@@ -1,5 +1,6 @@
 import PhotoCommentModel from '../models/photo-comment.mjs';
 import getEventAccess from '../utils/event-access.mjs';
+import sendError from '../utils/errors.mjs';
 
 const PhotoComments = class PhotoComments {
   constructor(app, connect) {
@@ -14,7 +15,7 @@ const PhotoComments = class PhotoComments {
   create() {
     this.app.post('/photo-comments', async (req, res) => {
       try {
-        const comment = new this.PhotoCommentModel(req.body);
+        const comment = new this.PhotoCommentModel({ ...req.body, author: req.user.id });
 
         await comment.validate();
 
@@ -45,7 +46,7 @@ const PhotoComments = class PhotoComments {
         res.status(201).json(savedComment);
       } catch (err) {
         console.error(`[ERROR] POST /photo-comments -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -65,7 +66,7 @@ const PhotoComments = class PhotoComments {
         res.status(200).json(comments);
       } catch (err) {
         console.error(`[ERROR] GET /photo-comments -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -85,7 +86,7 @@ const PhotoComments = class PhotoComments {
         res.status(200).json(comment);
       } catch (err) {
         console.error(`[ERROR] GET /photo-comments/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -94,6 +95,19 @@ const PhotoComments = class PhotoComments {
   update() {
     this.app.put('/photo-comments/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.PhotoCommentModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Comment not found' });
+          return;
+        }
+
+        if (String(existing.author) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'Only the author can do this' });
+          return;
+        }
+
         const comment = await this.PhotoCommentModel.findByIdAndUpdate(
           req.params.id,
           { content: req.body.content },
@@ -108,7 +122,7 @@ const PhotoComments = class PhotoComments {
         res.status(200).json(comment);
       } catch (err) {
         console.error(`[ERROR] PUT /photo-comments/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -117,6 +131,19 @@ const PhotoComments = class PhotoComments {
   delete() {
     this.app.delete('/photo-comments/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.PhotoCommentModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Comment not found' });
+          return;
+        }
+
+        if (String(existing.author) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'Only the author can do this' });
+          return;
+        }
+
         const comment = await this.PhotoCommentModel.findByIdAndDelete(req.params.id);
 
         if (!comment) {
@@ -127,7 +154,7 @@ const PhotoComments = class PhotoComments {
         res.status(200).json(comment);
       } catch (err) {
         console.error(`[ERROR] DELETE /photo-comments/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }

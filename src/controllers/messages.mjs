@@ -1,5 +1,6 @@
 import MessageModel from '../models/message.mjs';
 import getThreadAccess from '../utils/thread-access.mjs';
+import sendError from '../utils/errors.mjs';
 
 const Messages = class Messages {
   constructor(app, connect) {
@@ -14,7 +15,7 @@ const Messages = class Messages {
   create() {
     this.app.post('/messages', async (req, res) => {
       try {
-        const message = new this.MessageModel(req.body);
+        const message = new this.MessageModel({ ...req.body, author: req.user.id });
 
         // Champs obligatoires présents et valides ? (sinon -> catch -> 400)
         await message.validate();
@@ -39,7 +40,7 @@ const Messages = class Messages {
         res.status(201).json(savedMessage);
       } catch (err) {
         console.error(`[ERROR] POST /messages -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -59,7 +60,7 @@ const Messages = class Messages {
         res.status(200).json(messages);
       } catch (err) {
         console.error(`[ERROR] GET /messages -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -79,7 +80,7 @@ const Messages = class Messages {
         res.status(200).json(message);
       } catch (err) {
         console.error(`[ERROR] GET /messages/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -88,6 +89,19 @@ const Messages = class Messages {
   update() {
     this.app.put('/messages/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.MessageModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Message not found' });
+          return;
+        }
+
+        if (String(existing.author) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'Only the author can do this' });
+          return;
+        }
+
         // Seul le contenu est modifiable (pas l'auteur ni le fil)
         const message = await this.MessageModel.findByIdAndUpdate(
           req.params.id,
@@ -103,7 +117,7 @@ const Messages = class Messages {
         res.status(200).json(message);
       } catch (err) {
         console.error(`[ERROR] PUT /messages/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -112,6 +126,19 @@ const Messages = class Messages {
   delete() {
     this.app.delete('/messages/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.MessageModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Message not found' });
+          return;
+        }
+
+        if (String(existing.author) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'Only the author can do this' });
+          return;
+        }
+
         const message = await this.MessageModel.findByIdAndDelete(req.params.id);
 
         if (!message) {
@@ -124,7 +151,7 @@ const Messages = class Messages {
         res.status(200).json(message);
       } catch (err) {
         console.error(`[ERROR] DELETE /messages/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }

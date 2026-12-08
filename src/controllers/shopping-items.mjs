@@ -1,5 +1,6 @@
 import ShoppingItemModel from '../models/shopping-item.mjs';
 import getEventAccess from '../utils/event-access.mjs';
+import sendError from '../utils/errors.mjs';
 
 const ShoppingItems = class ShoppingItems {
   constructor(app, connect) {
@@ -14,7 +15,7 @@ const ShoppingItems = class ShoppingItems {
   create() {
     this.app.post('/shopping-items', async (req, res) => {
       try {
-        const item = new this.ShoppingItemModel(req.body);
+        const item = new this.ShoppingItemModel({ ...req.body, user: req.user.id });
 
         await item.validate();
 
@@ -47,7 +48,7 @@ const ShoppingItems = class ShoppingItems {
           return;
         }
 
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -67,7 +68,7 @@ const ShoppingItems = class ShoppingItems {
         res.status(200).json(items);
       } catch (err) {
         console.error(`[ERROR] GET /shopping-items -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -87,7 +88,7 @@ const ShoppingItems = class ShoppingItems {
         res.status(200).json(item);
       } catch (err) {
         console.error(`[ERROR] GET /shopping-items/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -96,6 +97,19 @@ const ShoppingItems = class ShoppingItems {
   update() {
     this.app.put('/shopping-items/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.ShoppingItemModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Item not found' });
+          return;
+        }
+
+        if (String(existing.user) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'Only the person who added this item can do this' });
+          return;
+        }
+
         const item = await this.ShoppingItemModel.findByIdAndUpdate(
           req.params.id,
           { name: req.body.name, quantity: req.body.quantity, arrivalTime: req.body.arrivalTime },
@@ -116,7 +130,7 @@ const ShoppingItems = class ShoppingItems {
           return;
         }
 
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -125,6 +139,19 @@ const ShoppingItems = class ShoppingItems {
   delete() {
     this.app.delete('/shopping-items/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.ShoppingItemModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Item not found' });
+          return;
+        }
+
+        if (String(existing.user) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'Only the person who added this item can do this' });
+          return;
+        }
+
         const item = await this.ShoppingItemModel.findByIdAndDelete(req.params.id);
 
         if (!item) {
@@ -135,7 +162,7 @@ const ShoppingItems = class ShoppingItems {
         res.status(200).json(item);
       } catch (err) {
         console.error(`[ERROR] DELETE /shopping-items/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }

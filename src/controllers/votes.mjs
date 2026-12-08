@@ -1,5 +1,6 @@
 import VoteModel from '../models/vote.mjs';
 import getEventAccess from '../utils/event-access.mjs';
+import sendError from '../utils/errors.mjs';
 
 const Votes = class Votes {
   constructor(app, connect) {
@@ -31,7 +32,7 @@ const Votes = class Votes {
   create() {
     this.app.post('/votes', async (req, res) => {
       try {
-        const vote = new this.VoteModel(req.body);
+        const vote = new this.VoteModel({ ...req.body, user: req.user.id });
 
         await vote.validate();
 
@@ -68,7 +69,7 @@ const Votes = class Votes {
           return;
         }
 
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -87,7 +88,7 @@ const Votes = class Votes {
         res.status(200).json(votes);
       } catch (err) {
         console.error(`[ERROR] GET /votes -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -107,7 +108,7 @@ const Votes = class Votes {
         res.status(200).json(vote);
       } catch (err) {
         console.error(`[ERROR] GET /votes/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -120,6 +121,11 @@ const Votes = class Votes {
 
         if (!vote) {
           res.status(404).json({ code: 404, message: 'Vote not found' });
+          return;
+        }
+
+        if (String(vote.user) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'You can only change your own vote' });
           return;
         }
 
@@ -143,7 +149,7 @@ const Votes = class Votes {
         res.status(200).json(savedVote);
       } catch (err) {
         console.error(`[ERROR] PUT /votes/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -152,6 +158,19 @@ const Votes = class Votes {
   delete() {
     this.app.delete('/votes/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.VoteModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Vote not found' });
+          return;
+        }
+
+        if (String(existing.user) !== req.user.id) {
+          res.status(403).json({ code: 403, message: 'You can only change your own vote' });
+          return;
+        }
+
         const vote = await this.VoteModel.findByIdAndDelete(req.params.id);
 
         if (!vote) {
@@ -162,7 +181,7 @@ const Votes = class Votes {
         res.status(200).json(vote);
       } catch (err) {
         console.error(`[ERROR] DELETE /votes/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }

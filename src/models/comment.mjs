@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 const Schema = new mongoose.Schema({
   message: { type: mongoose.Schema.Types.ObjectId, ref: 'Message', required: true },
   author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  content: { type: String, required: true }
+  content: { type: String, required: true, trim: true, maxlength: 2000 }
 }, {
   collection: 'comments',
   minimize: false,

@@ -1,13 +1,17 @@
 {
   "info": {
     "name": "My Social Networks API",
-    "description": "API REST du projet **My Social Networks** (Node.js 18, Express, MongoDB/Mongoose) : utilisateurs, groupes, événements, fils de discussion, albums photo, sondages, billetterie, shopping list et covoiturage.\n\n## URL de base\n`{{baseUrl}}` = `http://localhost:3000`\n\n## Format\n- Requêtes et réponses en **JSON** (`Content-Type: application/json`).\n- Chaque ressource renvoie un champ `id` (ObjectId MongoDB).\n- Les dates sont au format ISO 8601, par exemple `2026-12-15T19:00:00.000Z`.\n\n## Erreurs\nToutes les erreurs ont la forme `{ \"code\": <status>, \"message\": \"...\" }` :\n- **400** : données manquantes ou invalides, ou règle métier non respectée\n- **403** : l'utilisateur n'a pas le droit de faire cette action\n- **404** : ressource introuvable\n- **409** : conflit (doublon : email, vote, billet, article…)\n- **500** : erreur serveur\n\n## Utilisation\nLes requêtes « Créer » enregistrent automatiquement l'id renvoyé dans une variable de collection (`{{userId}}`, `{{eventId}}`…). Pour dérouler un scénario complet, lance les requêtes **« Créer »** de chaque dossier **dans l'ordre des dossiers** (Users → Groups → Events → …). Garde les requêtes **« Supprimer »** pour la fin, sinon les ressources suivantes n'auront plus d'utilisateur ou d'événement auquel se rattacher.",
+    "description": "API REST du projet **My Social Networks** (Node.js 20+, Express 5, MongoDB/Mongoose) : utilisateurs, groupes, événements, fils de discussion, albums photo, sondages, billetterie, shopping list et covoiturage.\n\n## URL de base\n`{{baseUrl}}` = `https://localhost:3000` (certificat auto-signé : désactive **Settings → General → SSL certificate verification** dans Postman)\n\n## Format\n- Requêtes et réponses en **JSON** (`Content-Type: application/json`).\n- Chaque ressource renvoie un champ `id` (ObjectId MongoDB).\n- Les dates sont au format ISO 8601, par exemple `2026-12-15T19:00:00.000Z`.\n\n## Authentification\nToutes les routes demandent un **token JWT** dans l'en-tête `Authorization: Bearer <token>`, sauf :\n- `GET /` (santé) ;\n- `POST /auth/register` et `POST /auth/login` ;\n- `POST /tickets` (achat de billet par une personne extérieure).\n\nCommence par **Auth → S'inscrire** (ou **Se connecter**) : le token est enregistré dans `{{token}}` et ajouté automatiquement à toutes les requêtes.\n\nL'utilisateur qui fait l'action est **celui du token** : les champs `author`, `user`, `createdBy`, `driver` sont remplis automatiquement. Seul le propriétaire d'un élément (ou l'organisateur/admin) peut le modifier ou le supprimer.\n\n## Sécurité\n- En-têtes HTTP de sécurité (**Helmet**) et **CORS** limité aux origines autorisées\n- **Rate limiting** : 100 requêtes par heure et par IP (429 au-delà), 10 tentatives de login ratées par 15 minutes\n- **HTTPS** avec certificat auto-signé\n- Validation des données avec **Mongoose** (détail des erreurs par champ) et protection contre les injections NoSQL\n\n## Erreurs\nToutes les erreurs ont la forme `{ \"code\": <status>, \"message\": \"...\" }` :\n- **400** : données manquantes ou invalides (avec `errors: [{ field, message }]`), ou règle métier non respectée\n- **401** : token manquant, invalide ou expiré\n- **403** : l'utilisateur n'a pas le droit de faire cette action\n- **404** : ressource introuvable\n- **409** : conflit (doublon : email, vote, billet, article…)\n- **413** : body trop volumineux\n- **429** : trop de requêtes\n- **500** : erreur serveur\n\n## Utilisation\nLes requêtes « Créer » enregistrent automatiquement l'id renvoyé dans une variable de collection (`{{userId}}`, `{{eventId}}`…). Pour dérouler un scénario complet, lance les requêtes **« Créer »** de chaque dossier **dans l'ordre des dossiers** (Auth → Groups → Events → …). Garde les requêtes **« Supprimer »** pour la fin, sinon les ressources suivantes n'auront plus d'utilisateur ou d'événement auquel se rattacher.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:3000"
+      "value": "https://localhost:3000"
+    },
+    {
+      "key": "token",
+      "value": ""
     },
     {
       "key": "userId",
@@ -91,29 +95,33 @@
                 ""
               ]
             },
-            "description": "Vérifie que l'API tourne et que la base MongoDB est connectée.\n\n- 200 : `{ name, status: \"ok\", database: \"connected\" | \"disconnected\" }`"
+            "description": "Vérifie que l'API tourne et que la base MongoDB est connectée.\n\n- 200 : `{ name, status: \"ok\", database: \"connected\" | \"disconnected\" }`",
+            "auth": {
+              "type": "noauth"
+            }
           }
         }
       ]
     },
     {
-      "name": "Users",
-      "description": "**Utilisateurs.**\n\n| Champ | Type | Règle |\n|---|---|---|\n| firstname | String | obligatoire |\n| lastname | String | obligatoire |\n| email | String | obligatoire, **unique** (stocké en minuscules) |\n| avatar | String (URL) | |\n| age | Number | |\n| city | String | |\n\nDeux utilisateurs ne peuvent pas avoir le même email : l'API renvoie alors **409**.",
+      "name": "Auth",
+      "description": "**Authentification JWT.**\n\n1. `POST /auth/register` crée un compte et renvoie un **token**.\n2. `POST /auth/login` renvoie un nouveau token.\n3. Le token est envoyé dans l'en-tête `Authorization: Bearer <token>` pour toutes les autres routes. Dans cette collection, c'est automatique : register et login enregistrent le token dans `{{token}}`.\n\nLe token expire au bout d'1 heure (`JWT_EXPIRES_IN`). Le login est limité à **10 tentatives ratées par 15 minutes**.",
       "item": [
         {
-          "name": "Créer un utilisateur",
+          "name": "S'inscrire",
           "request": {
             "method": "POST",
             "url": {
-              "raw": "{{baseUrl}}/users",
+              "raw": "{{baseUrl}}/auth/register",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "users"
+                "auth",
+                "register"
               ]
             },
-            "description": "Crée un utilisateur.\n\n- 201 : l'utilisateur créé (avec son `id`, enregistré dans `{{userId}}`)\n- 400 : champ obligatoire manquant ou invalide\n- 409 : email déjà utilisé",
+            "description": "Crée un compte et renvoie `{ token, user }`. Le mot de passe est validé puis stocké hashé (bcrypt) ; il n'est jamais renvoyé.\n\n- 201 : `{ token, user }`\n- 400 : données invalides, avec le détail par champ (`errors: [{ field, message }]`)\n- 409 : email déjà utilisé",
             "header": [
               {
                 "key": "Content-Type",
@@ -122,12 +130,15 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"firstname\": \"Jean\",\n  \"lastname\": \"Dupont\",\n  \"email\": \"jean.dupont@mail.com\",\n  \"avatar\": \"https://i.pravatar.cc/150?img=3\",\n  \"age\": 25,\n  \"city\": \"Paris\"\n}",
+              "raw": "{\n  \"firstname\": \"Jean\",\n  \"lastname\": \"Dupont\",\n  \"email\": \"jean.dupont@mail.com\",\n  \"password\": \"MotDePasse123\",\n  \"avatar\": \"https://i.pravatar.cc/150?img=3\",\n  \"age\": 25,\n  \"city\": \"Paris\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
           "event": [
@@ -136,14 +147,90 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.response.code === 201) {",
-                  "  pm.collectionVariables.set('userId', pm.response.json().id);",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  pm.collectionVariables.set('token', data.token);",
+                  "  pm.collectionVariables.set('userId', data.user.id);",
                   "}"
                 ]
               }
             }
           ]
         },
+        {
+          "name": "Se connecter",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Connexion avec email et mot de passe. Renvoie `{ token, user }`.\n\n- 200 : `{ token, user }`\n- 400 : email ou mot de passe manquant\n- 401 : email ou mot de passe incorrect (même message dans les deux cas)\n- 429 : trop de tentatives ratées",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"jean.dupont@mail.com\",\n  \"password\": \"MotDePasse123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  pm.collectionVariables.set('token', data.token);",
+                  "  pm.collectionVariables.set('userId', data.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mon profil",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Renvoie l'utilisateur connecté (celui du token).\n\n- 200 : l'utilisateur\n- 401 : token manquant, invalide ou expiré",
+            "header": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "description": "**Utilisateurs.**\n\n| Champ | Type | Règle |\n|---|---|---|\n| firstname | String | obligatoire, 2 à 50 lettres |\n| lastname | String | obligatoire, 2 à 50 lettres |\n| email | String | obligatoire, format email, **unique** (stocké en minuscules) |\n| avatar | String (URL) | URL http(s) |\n| age | Number | entre 13 et 120 |\n| city | String | max 100 caractères |\n| password | String | obligatoire, 8 à 72 caractères, 1 minuscule, 1 majuscule, 1 chiffre. Stocké **hashé** (bcrypt), **jamais renvoyé** |\n\nDeux utilisateurs ne peuvent pas avoir le même email : l'API renvoie alors **409**.\n\n**Création d'un compte : `POST /auth/register`** (dossier Auth). Un utilisateur ne peut modifier ou supprimer **que son propre compte** (sinon 403).",
+      "item": [
         {
           "name": "Lister les utilisateurs",
           "request": {
@@ -191,7 +278,7 @@
                 "{{userId}}"
               ]
             },
-            "description": "Modifie un ou plusieurs champs.\n\n- 200 : l'utilisateur modifié\n- 400 : données invalides\n- 404 : introuvable\n- 409 : email déjà utilisé",
+            "description": "Modifie **son propre compte** (on peut aussi changer son mot de passe, qui sera hashé).\n\n- 200 : l'utilisateur modifié\n- 400 : données invalides (détail par champ)\n- 401 : token manquant ou invalide\n- 403 : ce n'est pas votre compte\n- 404 : introuvable\n- 409 : email déjà utilisé",
             "header": [
               {
                 "key": "Content-Type",
@@ -223,14 +310,14 @@
                 "{{userId}}"
               ]
             },
-            "description": "Supprime un utilisateur.\n\n- 200 : l'utilisateur supprimé\n- 404 : introuvable"
+            "description": "Supprime **son propre compte**.\n\n- 200 : l'utilisateur supprimé\n- 401 : token manquant ou invalide\n- 403 : ce n'est pas votre compte\n- 404 : introuvable"
           }
         }
       ]
     },
     {
       "name": "Groups",
-      "description": "**Groupes.**\n\n| Champ | Type | Règle |\n|---|---|---|\n| name | String | obligatoire |\n| description | String | |\n| icon | String (URL) | |\n| coverPhoto | String (URL) | |\n| type | String | `public`, `private` ou `secret` (défaut `public`) |\n| allowMembersToPost | Boolean | défaut `true` |\n| allowMembersToCreateEvents | Boolean | défaut `false` |\n| admins | [id User] | au moins 1 |\n| members | [id User] | au moins 1 |\n\nEn lecture, `admins` et `members` sont renvoyés avec firstname, lastname, email et avatar.",
+      "description": "**Groupes.**\n\n| Champ | Type | Règle |\n|---|---|---|\n| name | String | obligatoire |\n| description | String | |\n| icon | String (URL) | |\n| coverPhoto | String (URL) | |\n| type | String | `public`, `private` ou `secret` (défaut `public`) |\n| allowMembersToPost | Boolean | défaut `true` |\n| allowMembersToCreateEvents | Boolean | défaut `false` |\n| admins | [id User] | le créateur (connecté) est ajouté automatiquement |\n| members | [id User] | le créateur (connecté) est ajouté automatiquement |\n\nEn lecture, `admins` et `members` sont renvoyés avec firstname, lastname, email et avatar.",
       "item": [
         {
           "name": "Créer un groupe",
@@ -254,7 +341,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Les passionnés de randonnée\",\n  \"description\": \"Groupe pour organiser des sorties randonnée le week-end.\",\n  \"icon\": \"https://picsum.photos/100\",\n  \"coverPhoto\": \"https://picsum.photos/800/300\",\n  \"type\": \"public\",\n  \"allowMembersToPost\": true,\n  \"allowMembersToCreateEvents\": false,\n  \"admins\": [\n    \"{{userId}}\"\n  ],\n  \"members\": [\n    \"{{userId}}\"\n  ]\n}",
+              "raw": "{\n  \"name\": \"Les passionnés de randonnée\",\n  \"description\": \"Groupe pour organiser des sorties randonnée le week-end.\",\n  \"icon\": \"https://picsum.photos/100\",\n  \"coverPhoto\": \"https://picsum.photos/800/300\",\n  \"type\": \"public\",\n  \"allowMembersToPost\": true,\n  \"allowMembersToCreateEvents\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -362,7 +449,7 @@
     },
     {
       "name": "Events",
-      "description": "**Événements.**\n\n| Champ | Type | Règle |\n|---|---|---|\n| name | String | obligatoire |\n| description | String | |\n| startDate | Date | obligatoire |\n| endDate | Date | obligatoire, après startDate |\n| location | String | obligatoire |\n| coverPhoto | String (URL) | |\n| visibility | String | `public` ou `private` (défaut `public`) |\n| organizers | [id User] | au moins 1 |\n| participants | [id User] | |\n| group | id Group | facultatif |\n| hasTicketing | Boolean | billetterie, uniquement si public |\n| hasShoppingList | Boolean | active la shopping list |\n| hasCarpooling | Boolean | active le covoiturage |\n\nEn lecture, `organizers` et `participants` sont renvoyés avec firstname, lastname, email et avatar.",
+      "description": "**Événements.**\n\n| Champ | Type | Règle |\n|---|---|---|\n| name | String | obligatoire |\n| description | String | |\n| startDate | Date | obligatoire |\n| endDate | Date | obligatoire, après startDate |\n| location | String | obligatoire |\n| coverPhoto | String (URL) | |\n| visibility | String | `public` ou `private` (défaut `public`) |\n| organizers | [id User] | l'utilisateur connecté est ajouté automatiquement en 1er |\n| participants | [id User] | |\n| group | id Group | facultatif |\n| hasTicketing | Boolean | billetterie, uniquement si public |\n| hasShoppingList | Boolean | active la shopping list |\n| hasCarpooling | Boolean | active le covoiturage |\n\nEn lecture, `organizers` et `participants` sont renvoyés avec firstname, lastname, email et avatar.",
       "item": [
         {
           "name": "Créer un événement",
@@ -386,7 +473,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Soirée de lancement\",\n  \"description\": \"Présentation de la nouvelle application, suivie d'un apéritif.\",\n  \"startDate\": \"2026-12-15T19:00:00.000Z\",\n  \"endDate\": \"2026-12-15T23:00:00.000Z\",\n  \"location\": \"10 rue de Rivoli, 75001 Paris\",\n  \"coverPhoto\": \"https://picsum.photos/800/400\",\n  \"visibility\": \"public\",\n  \"organizers\": [\n    \"{{userId}}\"\n  ],\n  \"participants\": [],\n  \"hasTicketing\": true,\n  \"hasShoppingList\": true,\n  \"hasCarpooling\": true\n}",
+              "raw": "{\n  \"name\": \"Soirée de lancement\",\n  \"description\": \"Présentation de la nouvelle application, suivie d'un apéritif.\",\n  \"startDate\": \"2026-12-15T19:00:00.000Z\",\n  \"endDate\": \"2026-12-15T23:00:00.000Z\",\n  \"location\": \"10 rue de Rivoli, 75001 Paris\",\n  \"coverPhoto\": \"https://picsum.photos/800/400\",\n  \"visibility\": \"public\",\n  \"participants\": [],\n  \"hasTicketing\": true,\n  \"hasShoppingList\": true,\n  \"hasCarpooling\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -430,7 +517,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Randonnée en forêt de Fontainebleau\",\n  \"description\": \"Boucle de 15 km, niveau intermédiaire.\",\n  \"startDate\": \"2027-01-10T09:00:00.000Z\",\n  \"endDate\": \"2027-01-10T16:00:00.000Z\",\n  \"location\": \"Gare de Fontainebleau-Avon\",\n  \"visibility\": \"private\",\n  \"organizers\": [\n    \"{{userId}}\"\n  ],\n  \"group\": \"{{groupId}}\",\n  \"inviteAllMembers\": true\n}",
+              "raw": "{\n  \"name\": \"Randonnée en forêt de Fontainebleau\",\n  \"description\": \"Boucle de 15 km, niveau intermédiaire.\",\n  \"startDate\": \"2027-01-10T09:00:00.000Z\",\n  \"endDate\": \"2027-01-10T16:00:00.000Z\",\n  \"location\": \"Gare de Fontainebleau-Avon\",\n  \"visibility\": \"private\",\n  \"group\": \"{{groupId}}\",\n  \"inviteAllMembers\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -720,7 +807,7 @@
     },
     {
       "name": "Messages",
-      "description": "**Messages d'un fil.** L'auteur doit être membre ou admin du groupe (si `allowMembersToPost` vaut `false`, seuls les admins publient), ou participant ou organisateur de l'événement.\n\n| Champ | Type | Règle |\n|---|---|---|\n| thread | id Thread | obligatoire |\n| author | id User | obligatoire |\n| content | String | obligatoire |\n| createdAt / updatedAt | Date | automatiques |",
+      "description": "**Messages d'un fil.** L'auteur doit être membre ou admin du groupe (si `allowMembersToPost` vaut `false`, seuls les admins publient), ou participant ou organisateur de l'événement.\n\n| Champ | Type | Règle |\n|---|---|---|\n| thread | id Thread | obligatoire |\n| author | id User | **automatique** : utilisateur connecté (token) |\n| content | String | obligatoire |\n| createdAt / updatedAt | Date | automatiques |",
       "item": [
         {
           "name": "Créer un message",
@@ -744,7 +831,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"thread\": \"{{threadId}}\",\n  \"author\": \"{{userId}}\",\n  \"content\": \"Salut tout le monde, qui est partant pour dimanche ?\"\n}",
+              "raw": "{\n  \"thread\": \"{{threadId}}\",\n  \"content\": \"Salut tout le monde, qui est partant pour dimanche ?\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -858,7 +945,7 @@
     },
     {
       "name": "Comments",
-      "description": "**Commentaires sur un message.** Tout membre ou participant (ou admin ou organisateur) du groupe ou de l'événement du fil peut commenter.\n\n| Champ | Type | Règle |\n|---|---|---|\n| message | id Message | obligatoire |\n| author | id User | obligatoire |\n| content | String | obligatoire |",
+      "description": "**Commentaires sur un message.** Tout membre ou participant (ou admin ou organisateur) du groupe ou de l'événement du fil peut commenter.\n\n| Champ | Type | Règle |\n|---|---|---|\n| message | id Message | obligatoire |\n| author | id User | **automatique** : utilisateur connecté (token) |\n| content | String | obligatoire |",
       "item": [
         {
           "name": "Créer un commentaire",
@@ -882,7 +969,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"message\": \"{{messageId}}\",\n  \"author\": \"{{userId}}\",\n  \"content\": \"Moi je suis partant !\"\n}",
+              "raw": "{\n  \"message\": \"{{messageId}}\",\n  \"content\": \"Moi je suis partant !\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1134,7 +1221,7 @@
     },
     {
       "name": "Photos",
-      "description": "**Photos d'un album.** Seul un participant (ou organisateur) de l'événement de l'album peut poster une photo.\n\n| Champ | Type | Règle |\n|---|---|---|\n| album | id Album | obligatoire |\n| author | id User | obligatoire |\n| url | String | obligatoire |\n| caption | String | |",
+      "description": "**Photos d'un album.** Seul un participant (ou organisateur) de l'événement de l'album peut poster une photo.\n\n| Champ | Type | Règle |\n|---|---|---|\n| album | id Album | obligatoire |\n| author | id User | **automatique** : utilisateur connecté (token) |\n| url | String | obligatoire |\n| caption | String | |",
       "item": [
         {
           "name": "Créer une photo",
@@ -1158,7 +1245,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"album\": \"{{albumId}}\",\n  \"author\": \"{{userId}}\",\n  \"url\": \"https://picsum.photos/1200/800\",\n  \"caption\": \"L'équipe au complet !\"\n}",
+              "raw": "{\n  \"album\": \"{{albumId}}\",\n  \"url\": \"https://picsum.photos/1200/800\",\n  \"caption\": \"L'équipe au complet !\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1272,7 +1359,7 @@
     },
     {
       "name": "Photo comments",
-      "description": "**Commentaires sur une photo.** Seul un participant (ou organisateur) de l'événement peut commenter.\n\n| Champ | Type | Règle |\n|---|---|---|\n| photo | id Photo | obligatoire |\n| author | id User | obligatoire |\n| content | String | obligatoire |",
+      "description": "**Commentaires sur une photo.** Seul un participant (ou organisateur) de l'événement peut commenter.\n\n| Champ | Type | Règle |\n|---|---|---|\n| photo | id Photo | obligatoire |\n| author | id User | **automatique** : utilisateur connecté (token) |\n| content | String | obligatoire |",
       "item": [
         {
           "name": "Créer un commentaire de photo",
@@ -1296,7 +1383,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"photo\": \"{{photoId}}\",\n  \"author\": \"{{userId}}\",\n  \"content\": \"Super photo !\"\n}",
+              "raw": "{\n  \"photo\": \"{{photoId}}\",\n  \"content\": \"Super photo !\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1410,7 +1497,7 @@
     },
     {
       "name": "Polls",
-      "description": "**Sondages.** Créés uniquement par un organisateur de l'événement. Un sondage a 1 ou plusieurs questions, chacune avec au moins 2 réponses possibles.\n\n| Champ | Type | Règle |\n|---|---|---|\n| event | id Event | obligatoire |\n| createdBy | id User | obligatoire, organisateur de l'événement |\n| title | String | obligatoire |\n| questions | [{ text, answers: [String] }] | au moins 1 question, au moins 2 réponses chacune |",
+      "description": "**Sondages.** Créés uniquement par un organisateur de l'événement. Un sondage a 1 ou plusieurs questions, chacune avec au moins 2 réponses possibles.\n\n| Champ | Type | Règle |\n|---|---|---|\n| event | id Event | obligatoire |\n| createdBy | id User | **automatique** : utilisateur connecté (token) |\n| title | String | obligatoire |\n| questions | [{ text, answers: [String] }] | au moins 1 question, au moins 2 réponses chacune |",
       "item": [
         {
           "name": "Créer un sondage",
@@ -1434,7 +1521,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"event\": \"{{eventId}}\",\n  \"createdBy\": \"{{userId}}\",\n  \"title\": \"Organisation de la soirée\",\n  \"questions\": [\n    {\n      \"text\": \"Quel type de musique ?\",\n      \"answers\": [\n        \"Pop\",\n        \"Rock\",\n        \"Électro\"\n      ]\n    },\n    {\n      \"text\": \"Repas souhaité ?\",\n      \"answers\": [\n        \"Pizza\",\n        \"Burger\",\n        \"Sushi\"\n      ]\n    }\n  ]\n}",
+              "raw": "{\n  \"event\": \"{{eventId}}\",\n  \"title\": \"Organisation de la soirée\",\n  \"questions\": [\n    {\n      \"text\": \"Quel type de musique ?\",\n      \"answers\": [\n        \"Pop\",\n        \"Rock\",\n        \"Électro\"\n      ]\n    },\n    {\n      \"text\": \"Repas souhaité ?\",\n      \"answers\": [\n        \"Pizza\",\n        \"Burger\",\n        \"Sushi\"\n      ]\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1566,7 +1653,7 @@
     },
     {
       "name": "Votes",
-      "description": "**Réponses aux sondages.** Chaque participant (ou organisateur) de l'événement répond **une seule fois** par sondage, en choisissant **1 réponse par question**.\n\n`answers[i]` est l'**index** de la réponse choisie pour la question `i` (en commençant à 0). Exemple : `[2, 0]` = 3ᵉ réponse à la question 1, 1ʳᵉ réponse à la question 2.\n\n| Champ | Type | Règle |\n|---|---|---|\n| poll | id Poll | obligatoire |\n| user | id User | obligatoire, participant ou organisateur |\n| answers | [Number] | une réponse valide par question |",
+      "description": "**Réponses aux sondages.** Chaque participant (ou organisateur) de l'événement répond **une seule fois** par sondage, en choisissant **1 réponse par question**.\n\n`answers[i]` est l'**index** de la réponse choisie pour la question `i` (en commençant à 0). Exemple : `[2, 0]` = 3ᵉ réponse à la question 1, 1ʳᵉ réponse à la question 2.\n\n| Champ | Type | Règle |\n|---|---|---|\n| poll | id Poll | obligatoire |\n| user | id User | **automatique** : utilisateur connecté (token) |\n| answers | [Number] | une réponse valide par question |",
       "item": [
         {
           "name": "Créer un vote",
@@ -1590,7 +1677,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"poll\": \"{{pollId}}\",\n  \"user\": \"{{userId}}\",\n  \"answers\": [\n    2,\n    0\n  ]\n}",
+              "raw": "{\n  \"poll\": \"{{pollId}}\",\n  \"answers\": [\n    2,\n    0\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1704,7 +1791,7 @@
     },
     {
       "name": "Ticket types",
-      "description": "**Types de billets.** Uniquement pour un événement **public** avec `hasTicketing: true`, créés par un organisateur.\n\n| Champ | Type | Règle |\n|---|---|---|\n| event | id Event | obligatoire |\n| createdBy | id User | obligatoire, organisateur |\n| name | String | obligatoire |\n| price | Number | obligatoire, ≥ 0 |\n| quantity | Number | obligatoire, ≥ 1 (nombre limité de billets) |\n\n`GET /ticket-types/:id` renvoie aussi `sold` (vendus) et `remaining` (restants).",
+      "description": "**Types de billets.** Uniquement pour un événement **public** avec `hasTicketing: true`, créés par un organisateur.\n\n| Champ | Type | Règle |\n|---|---|---|\n| event | id Event | obligatoire |\n| createdBy | id User | **automatique** : utilisateur connecté (token) |\n| name | String | obligatoire |\n| price | Number | obligatoire, ≥ 0 |\n| quantity | Number | obligatoire, ≥ 1 (nombre limité de billets) |\n\n`GET /ticket-types/:id` renvoie aussi `sold` (vendus) et `remaining` (restants).",
       "item": [
         {
           "name": "Créer un type de billet",
@@ -1728,7 +1815,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"event\": \"{{eventId}}\",\n  \"createdBy\": \"{{userId}}\",\n  \"name\": \"Entrée standard\",\n  \"price\": 15,\n  \"quantity\": 100\n}",
+              "raw": "{\n  \"event\": \"{{eventId}}\",\n  \"name\": \"Entrée standard\",\n  \"price\": 15,\n  \"quantity\": 100\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1842,7 +1929,7 @@
     },
     {
       "name": "Tickets",
-      "description": "**Billets achetés.** Une personne extérieure (identifiée par son email) ne peut obtenir **qu'un seul billet par événement**. La vente s'arrête quand la quantité du type de billet est atteinte.\n\n| Champ | Type | Règle |\n|---|---|---|\n| ticketType | id TicketType | obligatoire |\n| event | id Event | automatique (repris du type) |\n| firstname | String | obligatoire |\n| lastname | String | obligatoire |\n| email | String | obligatoire, unique par événement |\n| address | { street, zipCode, city, country } | obligatoire (adresse complète) |\n| purchaseDate | Date | automatique |",
+      "description": "**Billets achetés.** Une personne extérieure (identifiée par son email) ne peut obtenir **qu'un seul billet par événement**. La vente s'arrête quand la quantité du type de billet est atteinte.\n\n| Champ | Type | Règle |\n|---|---|---|\n| ticketType | id TicketType | obligatoire |\n| event | id Event | automatique (repris du type) |\n| firstname | String | obligatoire |\n| lastname | String | obligatoire |\n| email | String | obligatoire, unique par événement |\n| address | { street, zipCode, city, country } | obligatoire (adresse complète) |\n| purchaseDate | Date | automatique |\n\nLa lecture, la modification et la suppression des billets sont **réservées aux organisateurs** de l'événement.",
       "item": [
         {
           "name": "Créer un billet",
@@ -1857,7 +1944,7 @@
                 "tickets"
               ]
             },
-            "description": "Achète un billet.\n\n- 201 : le billet créé (avec `purchaseDate`)\n- 400 : champ manquant\n- 404 : type de billet introuvable\n- 409 : plus de billets disponibles, ou cette personne a déjà un billet pour l'événement",
+            "description": "Achète un billet. **Route publique** : une personne extérieure n'a pas besoin de compte.\n\n- 201 : le billet créé (avec `purchaseDate`)\n- 400 : champ manquant\n- 404 : type de billet introuvable\n- 409 : plus de billets disponibles, ou cette personne a déjà un billet pour l'événement",
             "header": [
               {
                 "key": "Content-Type",
@@ -1872,6 +1959,9 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
           "event": [
@@ -1907,7 +1997,7 @@
                 }
               ]
             },
-            "description": "Renvoie les billets avec leur type. Filtres : `?event=<id>` ou `?ticketType=<id>`.\n\n- 200 : tableau de billets"
+            "description": "Renvoie les billets d'un événement. Le paramètre `?event=<id>` est **obligatoire**, et la route est **réservée aux organisateurs** de l'événement (données personnelles). Filtre en plus : `?ticketType=<id>`.\n\n- 200 : tableau de billets\n- 400 : paramètre event manquant\n- 403 : vous n'êtes pas organisateur\n- 404 : événement introuvable"
           }
         },
         {
@@ -1980,7 +2070,7 @@
     },
     {
       "name": "Shopping items",
-      "description": "**Shopping list.** Uniquement si l'événement a `hasShoppingList: true`. Un participant (ou organisateur) indique ce qu'il apporte. **Chaque article est unique par événement** (« Chips » et « chips » comptent comme le même).\n\n| Champ | Type | Règle |\n|---|---|---|\n| event | id Event | obligatoire |\n| user | id User | obligatoire, participant ou organisateur |\n| name | String | obligatoire, unique par événement |\n| quantity | Number | obligatoire, ≥ 1 |\n| arrivalTime | Date | obligatoire (heure d'arrivée) |",
+      "description": "**Shopping list.** Uniquement si l'événement a `hasShoppingList: true`. Un participant (ou organisateur) indique ce qu'il apporte. **Chaque article est unique par événement** (« Chips » et « chips » comptent comme le même).\n\n| Champ | Type | Règle |\n|---|---|---|\n| event | id Event | obligatoire |\n| user | id User | **automatique** : utilisateur connecté (token) |\n| name | String | obligatoire, unique par événement |\n| quantity | Number | obligatoire, ≥ 1 |\n| arrivalTime | Date | obligatoire (heure d'arrivée) |",
       "item": [
         {
           "name": "Créer un article",
@@ -2004,7 +2094,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"event\": \"{{eventId}}\",\n  \"user\": \"{{userId}}\",\n  \"name\": \"Chips\",\n  \"quantity\": 3,\n  \"arrivalTime\": \"2026-12-15T18:45:00.000Z\"\n}",
+              "raw": "{\n  \"event\": \"{{eventId}}\",\n  \"name\": \"Chips\",\n  \"quantity\": 3,\n  \"arrivalTime\": \"2026-12-15T18:45:00.000Z\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2118,7 +2208,7 @@
     },
     {
       "name": "Carpools (bonus)",
-      "description": "**Covoiturage (bonus).** Uniquement si l'événement a `hasCarpooling: true`. Un participant (ou organisateur) propose un trajet.\n\n| Champ | Type | Règle |\n|---|---|---|\n| event | id Event | obligatoire |\n| driver | id User | obligatoire, participant ou organisateur |\n| departurePlace | String | obligatoire |\n| departureTime | Date | obligatoire |\n| price | Number | obligatoire, ≥ 0 |\n| seats | Number | obligatoire, ≥ 1 |\n| maxDetour | Number | obligatoire, en minutes (ex. 30 → un trajet de 2h30 dure au maximum 3h) |",
+      "description": "**Covoiturage (bonus).** Uniquement si l'événement a `hasCarpooling: true`. Un participant (ou organisateur) propose un trajet.\n\n| Champ | Type | Règle |\n|---|---|---|\n| event | id Event | obligatoire |\n| driver | id User | **automatique** : utilisateur connecté (token) |\n| departurePlace | String | obligatoire |\n| departureTime | Date | obligatoire |\n| price | Number | obligatoire, ≥ 0 |\n| seats | Number | obligatoire, ≥ 1 |\n| maxDetour | Number | obligatoire, en minutes (ex. 30 → un trajet de 2h30 dure au maximum 3h) |",
       "item": [
         {
           "name": "Créer un covoiturage",
@@ -2142,7 +2232,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"event\": \"{{eventId}}\",\n  \"driver\": \"{{userId}}\",\n  \"departurePlace\": \"Gare de Lyon-Part-Dieu\",\n  \"departureTime\": \"2026-12-15T14:00:00.000Z\",\n  \"price\": 25,\n  \"seats\": 3,\n  \"maxDetour\": 30\n}",
+              "raw": "{\n  \"event\": \"{{eventId}}\",\n  \"departurePlace\": \"Gare de Lyon-Part-Dieu\",\n  \"departureTime\": \"2026-12-15T14:00:00.000Z\",\n  \"price\": 25,\n  \"seats\": 3,\n  \"maxDetour\": 30\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2253,6 +2343,284 @@
           }
         }
       ]
+    },
+    {
+      "name": "Tests de sécurité",
+      "description": "Requêtes qui montrent les protections de l'API. Chacune **doit échouer** avec le code indiqué.",
+      "item": [
+        {
+          "name": "Sans token → 401",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "description": "Pas d'en-tête Authorization : l'API refuse l'accès.\n\nAttendu : **401** `Missing token`",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Token invalide → 401",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "description": "Token falsifié : la signature ne correspond pas à la clé secrète.\n\nAttendu : **401** `Invalid token`",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "ceci.nest.pas.un.token",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Mauvais mot de passe → 401",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Attendu : **401** `Invalid email or password`. Après 10 échecs en 15 minutes : **429**.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"jean.dupont@mail.com\",\n  \"password\": \"MauvaisMotDePasse1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Injection NoSQL au login → 400",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Tentative d'injection d'opérateur MongoDB (`$gt`) pour se connecter sans mot de passe.\n\nAttendu : **400** (seules les chaînes sont acceptées).",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": {\n    \"$gt\": \"\"\n  },\n  \"password\": {\n    \"$gt\": \"\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Données invalides → 400 détaillé",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Prénom trop court, email invalide, mot de passe trop faible, âge hors limites.\n\nAttendu : **400** avec `errors: [{ field, message }]` pour chaque champ.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"J\",\n  \"lastname\": \"Dupont\",\n  \"email\": \"pas-un-email\",\n  \"password\": \"123\",\n  \"age\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "JSON mal formé → 400",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Body JSON invalide.\n\nAttendu : **400** `Invalid JSON body` (sans stack trace).",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"email\": \"jean.dupont@mail.com\", ",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Id invalide → 400",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/events/123",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "123"
+              ]
+            },
+            "description": "`123` n'est pas un ObjectId.\n\nAttendu : **400** `Invalid value for field '_id'` (aucune info sur la base).",
+            "header": []
+          }
+        },
+        {
+          "name": "Origine non autorisée (CORS) → 403",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "description": "Requête envoyée depuis un site qui n'est pas dans `CORS_ORIGINS`.\n\nAttendu : **403** `Origin not allowed by CORS`.",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "https://site-malveillant.com"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Modifier le compte d'un autre → 403",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/users/6745a1f2c3b8e94d1a2f7c01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "6745a1f2c3b8e94d1a2f7c01"
+              ]
+            },
+            "description": "On essaie de modifier un compte qui n'est pas le sien.\n\nAttendu : **403** `You can only modify your own account`.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Marseille\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
     }
-  ]
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  }
 }

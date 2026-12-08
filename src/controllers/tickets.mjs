@@ -1,4 +1,6 @@
 import TicketModel from '../models/ticket.mjs';
+import sendError from '../utils/errors.mjs';
+import getEventAccess from '../utils/event-access.mjs';
 
 const Tickets = class Tickets {
   constructor(app, connect) {
@@ -42,18 +44,35 @@ const Tickets = class Tickets {
           return;
         }
 
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
 
-  // GET /tickets -> récupérer les billets (filtrables avec ?event=... ou ?ticketType=...)
+  // GET /tickets?event=... -> billets d'un événement (organisateurs uniquement,
+  // car ils contiennent des données personnelles : nom, adresse, email)
   showAll() {
     this.app.get('/tickets', async (req, res) => {
       try {
-        const filter = {};
+        if (!req.query.event) {
+          res.status(400).json({ code: 400, message: 'Query parameter "event" is required' });
+          return;
+        }
 
-        if (req.query.event) filter.event = req.query.event;
+        const access = await getEventAccess(this.connect, req.query.event, req.user.id);
+
+        if (!access.event) {
+          res.status(404).json({ code: 404, message: 'Event not found' });
+          return;
+        }
+
+        if (access.role !== 'organizer') {
+          res.status(403).json({ code: 403, message: 'Only an organizer of the event can see its tickets' });
+          return;
+        }
+
+        const filter = { event: req.query.event };
+
         if (req.query.ticketType) filter.ticketType = req.query.ticketType;
 
         const tickets = await this.TicketModel.find(filter)
@@ -62,7 +81,7 @@ const Tickets = class Tickets {
         res.status(200).json(tickets);
       } catch (err) {
         console.error(`[ERROR] GET /tickets -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -79,10 +98,17 @@ const Tickets = class Tickets {
           return;
         }
 
+        const access = await getEventAccess(this.connect, ticket.event, req.user.id);
+
+        if (access.role !== 'organizer') {
+          res.status(403).json({ code: 403, message: 'Only an organizer of the event can see this ticket' });
+          return;
+        }
+
         res.status(200).json(ticket);
       } catch (err) {
         console.error(`[ERROR] GET /tickets/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -91,6 +117,19 @@ const Tickets = class Tickets {
   update() {
     this.app.put('/tickets/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.TicketModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Ticket not found' });
+          return;
+        }
+
+        if ((await getEventAccess(this.connect, existing.event, req.user.id)).role !== 'organizer') {
+          res.status(403).json({ code: 403, message: 'Only an organizer of the event can do this' });
+          return;
+        }
+
         // On ne change pas le type de billet ni l'événement
         const ticket = await this.TicketModel.findByIdAndUpdate(
           req.params.id,
@@ -117,7 +156,7 @@ const Tickets = class Tickets {
           return;
         }
 
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }
@@ -126,6 +165,19 @@ const Tickets = class Tickets {
   delete() {
     this.app.delete('/tickets/:id', async (req, res) => {
       try {
+        // Seul le propriétaire (ou l'organisateur/admin) peut modifier ou supprimer
+        const existing = await this.TicketModel.findById(req.params.id);
+
+        if (!existing) {
+          res.status(404).json({ code: 404, message: 'Ticket not found' });
+          return;
+        }
+
+        if ((await getEventAccess(this.connect, existing.event, req.user.id)).role !== 'organizer') {
+          res.status(403).json({ code: 403, message: 'Only an organizer of the event can do this' });
+          return;
+        }
+
         const ticket = await this.TicketModel.findByIdAndDelete(req.params.id);
 
         if (!ticket) {
@@ -136,7 +188,7 @@ const Tickets = class Tickets {
         res.status(200).json(ticket);
       } catch (err) {
         console.error(`[ERROR] DELETE /tickets/:id -> ${err}`);
-        res.status(400).json({ code: 400, message: 'Bad request' });
+        sendError(res, err);
       }
     });
   }

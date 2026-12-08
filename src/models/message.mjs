@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 const Schema = new mongoose.Schema({
   thread: { type: mongoose.Schema.Types.ObjectId, ref: 'Thread', required: true },
   author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  content: { type: String, required: true }
+  content: { type: String, required: true, trim: true, maxlength: 2000 }
 }, {
   collection: 'messages',
   minimize: false,
